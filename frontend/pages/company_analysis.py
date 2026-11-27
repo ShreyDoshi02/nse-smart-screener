@@ -1,0 +1,173 @@
+"""Module 3: Company Detail Analysis, 5-Year History, Plotly Charts, and Mentor Notes."""
+
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.services.screener_service import get_company_detail
+from core.config import FormulaConfig
+from core.screening_engine import ScreeningStrategySpec
+from database.models import Company
+from frontend.components.charts import (
+    chart_debt_equity_trend,
+    chart_five_year_profit,
+    chart_five_year_sales,
+    chart_roce_trend,
+    chart_roe_trend,
+    chart_sales_vs_profit,
+)
+from frontend.components.ui_helpers import format_num, render_provenance_banner
+
+
+def render_company_analysis(
+    session: Session,
+    active_strategy: ScreeningStrategySpec,
+    formula_config: FormulaConfig,
+) -> None:
+    st.title("Company Analysis")
+
+    companies = session.scalars(
+        select(Company).where(Company.is_active.is_(True)).order_by(Company.nse_symbol)
+    ).all()
+    if not companies:
+        st.warning("No companies in database.")
+        return
+
+    symbols = [c.nse_symbol for c in companies]
+    label_map = {c.nse_symbol: f"{c.nse_symbol} — {c.company_name}" for c in companies}
+    default_sym = st.session_state.get("selected_symbol", symbols[0])
+    if default_sym not in symbols:
+        default_sym = symbols[0]
+
+    selected_sym = st.selectbox(
+        "Select Company (NSE Symbol)",
+        options=symbols,
+        index=symbols.index(default_sym),
+        format_func=lambda s: label_map[s],
+    )
+    st.session_state["selected_symbol"] = selected_sym
+
+    detail = get_company_detail(
+        session, selected_sym, strategy=active_strategy, formula_config=formula_config
+    )
+    if detail is None:
+        st.error("Unable to load company financial details.")
+        return
+
+    comp = detail["company"]
+    notes = detail["mentor_notes"]
+
+    render_provenance_banner(comp["verification_status"], comp["data_label"])
+
+    # Company Overview Header
+    st.subheader(f"{comp['company_name']} (`{comp['nse_symbol']}`)", anchor=False)
+    o1, o2, o3, o4 = st.columns(4)
+    o1.metric("Sector / Industry", f"{comp['sector']}", comp["industry"])
+    o2.metric(
+        f"Market Cap ({formula_config.currency_display})",
+        format_num(comp["market_cap_cr"], decimals=0),
+        comp["market_cap_category"],
+    )
+    o3.metric(
+        "Available Market Price (₹)",
+        format_num(comp["market_price"]),
+        f"As of {comp['price_as_of']}" if comp["price_as_of"] else "No verified quote",
+    )
+    last_dt = comp["last_updated"]
+    o4.metric(
+        "Statement & Last Update",
+        comp["statement_type"].title(),
+        last_dt.strftime("%Y-%m-%d") if last_dt else "N/A",
+    )
+
+    # Mentor Notes (Deterministic Rule-Based Pass/Fail Explanation)
+    st.markdown(
+        '<div class="section-header">Mentor Notes (Rule-Based Evaluation)</div>',
+        unsafe_allow_html=True,
+    )
+    if notes["status"] == "PASS":
+        st.success(notes["headline"])
+    elif notes["status"] == "FAIL":
+        st.error(notes["headline"])
+    else:
+        st.warning(notes["headline"])
+
+    n1, n2 = st.columns(2)
+    with n1:
+        if notes["passed_reasons"]:
+            st.markdown("**Conditions Passed:**")
+            for item in notes["passed_reasons"]:
+                st.markdown(f"- {item}")
+        if notes["failed_reasons"]:
+            st.markdown("**Conditions Failed:**")
+            for item in notes["failed_reasons"]:
+                st.markdown(f"- {item}")
+        if notes["missing_reasons"]:
+            st.markdown("**Unavailable / Missing Rules:**")
+            for item in notes["missing_reasons"]:
+                st.markdown(f"- {item}")
+    with n2:
+        st.markdown("**Factual 5-Year Summary:**")
+        for t in notes["trend_notes"]:
+            st.markdown(f"- {t}")
+        st.caption(notes["disclaimer"])
+
+    # 5-Year Financial Table (Latest Year First)
+    st.markdown(
+        '<div class="section-header">Five-Year Financial History (Latest Year First)</div>',
+        unsafe_allow_html=True,
+    )
+    five_yr = detail["five_year_latest_first"]
+    if not five_yr:
+        st.info("No historical financial records available for this company.")
+    else:
+        fy_cols = [r["fy_label"] for r in five_yr]
+        metric_spec = [
+            ("Revenue / Sales (₹ Cr)", "revenue", 2),
+            ("Net Profit (₹ Cr)", "net_profit", 2),
+            ("ROE (%)", "roe", 2),
+            ("ROCE (%)", "roce", 2),
+            ("Debt (₹ Cr)", "debt", 2),
+            ("Equity (₹ Cr)", "equity", 2),
+            ("Debt / Equity", "debt_to_equity", 2),
+            ("EPS (₹)", "eps", 2),
+            ("PE", "pe", 2),
+        ]
+        table_rows = []
+        for label, key, dec in metric_spec:
+            row_dict = {"Financial Metric": label}
+            for rec in five_yr:
+                row_dict[rec["fy_label"]] = format_num(rec.get(key), decimals=dec)
+            table_rows.append(row_dict)
+        st.dataframe(
+            pd.DataFrame(table_rows)[["Financial Metric"] + fy_cols],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        # Interactive Plotly Charts (Chronological order)
+        st.markdown(
+            '<div class="section-header">Interactive 5-Year Financial Charts</div>',
+            unsafe_allow_html=True,
+        )
+        chron = detail["chronological_records"]
+        ch1, ch2 = st.columns(2)
+        with ch1:
+            st.plotly_chart(chart_five_year_sales(chron), use_container_width=True)
+            st.plotly_chart(chart_roe_trend(chron), use_container_width=True)
+            st.plotly_chart(chart_debt_equity_trend(chron), use_container_width=True)
+        with ch2:
+            st.plotly_chart(chart_five_year_profit(chron), use_container_width=True)
+            st.plotly_chart(chart_roce_trend(chron), use_container_width=True)
+            st.plotly_chart(chart_sales_vs_profit(chron), use_container_width=True)
+
+    # Record-level Data Provenance
+    with st.expander("View Financial Data Provenance & Audit Records"):
+        prov = detail["provenance_records"]
+        if prov:
+            st.dataframe(pd.DataFrame(prov), use_container_width=True, hide_index=True)
+        else:
+            st.info("No provenance rows recorded.")

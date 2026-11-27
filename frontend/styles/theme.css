@@ -1,0 +1,127 @@
+/* Institutional Financial Analytics Theme — NSE Smart Screener */
+:root {
+    --navy-primary: #1b365d;
+    --navy-dark: #0f2342;
+    --slate-bg: #f8fafc;
+    --card-bg: #ffffff;
+    --border-subtle: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-muted: #475569;
+    --pass-green: #166534;
+    --pass-bg: #dcfce7;
+    --fail-red: #991b1b;
+    --fail-bg: #fee2e2;
+    --demo-amber: #92400e;
+    --demo-bg: #fef3c7;
+}
+
+.main .block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+    max-width: 1400px;
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #0f2342;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #f1f5f9 !important;
+}
+
+section[data-testid="stSidebar"] .stRadio label {
+    padding: 0.35rem 0.5rem;
+    border-radius: 6px;
+}
+
+.kpi-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-subtle);
+    border-top: 3px solid var(--navy-primary);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.kpi-value {
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+
+.kpi-sub {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.badge-pass {
+    background-color: var(--pass-bg);
+    color: var(--pass-green);
+}
+
+.badge-fail {
+    background-color: var(--fail-bg);
+    color: var(--fail-red);
+}
+
+.badge-demo {
+    background-color: var(--demo-bg);
+    color: var(--demo-amber);
+    border: 1px solid #f59e0b;
+}
+
+.badge-verified {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.provenance-banner {
+    background-color: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 4px solid #d97706;
+    border-radius: 6px;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.85rem;
+    color: #78350f;
+    margin-bottom: 1rem;
+}
+
+.section-header {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--navy-primary);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 0.35rem;
+    margin: 1rem 0 0.75rem 0;
+}
+
+@media (max-width: 768px) {
+    .main .block-container {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+    .kpi-value {
+        font-size: 1.25rem;
+    }
+}
+
