@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -65,7 +66,33 @@ class AppSettings(BaseSettings):
     upstox_enabled: bool = Field(default=False, alias="UPSTOX_ENABLED")
 
 
+def _sync_streamlit_secrets_to_env() -> None:
+    """Propagate Streamlit Cloud secrets into os.environ if not already set."""
+    try:
+        import streamlit as st
+
+        secrets = getattr(st, "secrets", None)
+        if secrets is None:
+            return
+        for key in (
+            "APP_ENV",
+            "DATABASE_URL",
+            "SECRET_KEY",
+            "AI_PROVIDER",
+            "AI_API_KEY",
+            "AI_MODEL",
+            "UPSTOX_ENABLED",
+            "UPSTOX_ACCESS_TOKEN",
+        ):
+            if key not in os.environ and key in secrets:
+                os.environ[key] = str(secrets[key])
+    except Exception:
+        # Running outside Streamlit or no secrets.toml configured
+        pass
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> AppSettings:
     """Return cached application settings instance."""
+    _sync_streamlit_secrets_to_env()
     return AppSettings()

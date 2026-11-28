@@ -51,26 +51,24 @@ def render_kpi_card(
     """Render a depth-layered 3D glassmorphic KPI card with optional HUD ring."""
     sub_html = f'<div class="kpi-sub">{subtext}</div>' if subtext else ""
     ring_html = _svg_hud_ring(ring_pct, color=accent_color) if ring_pct is not None else ""
-    st.markdown(
-        f"""
-        <div class="kpi-card-wrap">
-          <div class="kpi-card" style="border-top-color: {accent_color}; animation-delay: {delay_ms}ms;">
-            <div class="kpi-card-row">
-              <div>
-                <div class="kpi-label" style="color: {accent_color};">
-                  <span class="hud-live-dot" style="background: {accent_color}; color: {accent_color};"></span>
-                  <span>{label}</span>
-                </div>
-                <div class="kpi-value">{value}</div>
-                {sub_html}
-              </div>
-              {ring_html}
-            </div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    card_html = (
+        '<div class="kpi-card-wrap">'
+        f'<div class="kpi-card" style="border-top-color: {accent_color}; animation-delay: {delay_ms}ms;">'
+        '<div class="kpi-card-row">'
+        "<div>"
+        f'<div class="kpi-label" style="color: {accent_color};">'
+        f'<span class="hud-live-dot" style="background: {accent_color}; color: {accent_color};"></span>'
+        f"<span>{label}</span>"
+        "</div>"
+        f'<div class="kpi-value">{value}</div>'
+        f"{sub_html}"
+        "</div>"
+        f"{ring_html}"
+        "</div>"
+        "</div>"
+        "</div>"
     )
+    st.markdown(card_html, unsafe_allow_html=True)
 
 
 def render_provenance_banner(verification_status: str = "demo", label: str = "") -> None:

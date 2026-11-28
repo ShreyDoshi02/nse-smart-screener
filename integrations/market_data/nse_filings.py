@@ -139,4 +139,3 @@ def fetch_nse_quarterly_results(
             if throttle_seconds > 0:
                 time.sleep(throttle_seconds)
     return rows
-

@@ -103,11 +103,21 @@ docker compose up --build -d
 - Streamlit UI: `http://localhost:8501`
 - FastAPI API & Swagger Docs: `http://localhost:8000/docs`
 
+### Free Zero-Cost Cloud Deployment (₹0 Hosting)
+> **Note on Vercel:** Vercel is serverless/static and does not support Streamlit's persistent WebSocket server or >250 MB scientific Python dependencies (`pandas`, `numpy`, `plotly`, `pyarrow`). Use one of these **₹0 / no-credit-card** Streamlit-compatible hosts instead:
+
+1. **Streamlit Community Cloud (Recommended):**
+   - Push this repository to GitHub (`requirements.txt` and `.python-version` are included).
+   - Create a new app in Streamlit Community Cloud pointing to `frontend/app.py`.
+   - *(Optional for persistent Excel imports & synced quotes across sleeps)* Set `DATABASE_URL` in **App Settings → Secrets** using `.streamlit/secrets.toml.example` (e.g. a free Neon or Supabase PostgreSQL connection string).
+2. **Hugging Face Spaces (Docker):**
+   - Create a Docker Space and push this repo — the included `Dockerfile` launches `streamlit run frontend/app.py` on port `8501`.
+
 ---
 
 ## Known Limitations
 
 - Built-in 120-company 6-year dataset is synthetic (`DEMO DATA — NOT VERIFIED REAL MARKET DATA.`).
-- Live NSE/BSE market feeds are modular adapter placeholders; real company data should be imported via verified spreadsheets or future licensed APIs without scraping or bypassing access controls.
+- Official NSE Master (`2,636` symbols/ISINs), NSE MCP Delayed Market Prices (`1–3 min` delay), Bhavcopy EOD OHLCV, and Official NSE Quarterly Filings are integrated at ₹0 cost; multi-year Annual Balance Sheet / P&L filings are imported via **Excel Import** with `VERIFIED` provenance.
 - Banking/Financial Services companies do not report conventional industrial EBIT/ROCE; these fields are intentionally left `Unavailable` unless provided.
 

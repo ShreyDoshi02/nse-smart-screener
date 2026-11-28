@@ -13,6 +13,7 @@ venv/
 .env
 .env.*
 !.env.example
+.streamlit/secrets.toml
 
 # Local databases & runtime artifacts
 *.db
