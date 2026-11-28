@@ -14,9 +14,14 @@ from database.models import (
     Company,
     DataSource,
     FinancialMetric,
+    FinancialYear,
     HistoricalPrice,
     IngestionJob,
     MarketData,
+)
+from integrations.market_data.nse_filings import (
+    NSEQuarterlyFilingRow,
+    fetch_nse_quarterly_results,
 )
 from integrations.market_data.nse_master import NSEMasterRecord, fetch_nse_equity_master
 from integrations.market_data.nse_mcp import NSEMCPClient
@@ -24,6 +29,7 @@ from integrations.market_data.nse_mcp import NSEMCPClient
 NSE_MASTER_SOURCE = "NSE Official Equity Master (EQUITY_L.csv)"
 NSE_MCP_CM_SOURCE = "NSE Official CM Market MCP (Delayed 1-3 min)"
 NSE_MCP_BHAVCOPY_SOURCE = "NSE Official Bhavcopy MCP (EOD Historical)"
+NSE_FILINGS_SOURCE = "NSE Official Corporate Filings (Financial Results)"
 
 
 def _get_or_create_source(
@@ -433,6 +439,124 @@ def sync_nse_mcp_historical_prices(
         job.completed_at = datetime.now(UTC)
         session.commit()
         return {"status": "completed", "processed_bars": processed, "inserted_bars": inserted}
+    except Exception as exc:
+        job.status = "failed"
+        job.error_message = str(exc)
+        job.completed_at = datetime.now(UTC)
+        session.commit()
+        raise
+
+
+def sync_nse_quarterly_filings(
+    session: Session,
+    *,
+    symbols: list[str],
+    filing_rows: list[NSEQuarterlyFilingRow] | None = None,
+    throttle_seconds: float = 0.35,
+) -> dict[str, Any]:
+    """Ingest official NSE quarterly financial results (Revenue, Net Profit, EBIT proxy, EPS)."""
+    now = datetime.now(UTC)
+    job = IngestionJob(
+        job_name="sync_nse_quarterly_filings",
+        source_name=NSE_FILINGS_SOURCE,
+        status="running",
+        started_at=now,
+    )
+    session.add(job)
+    session.flush()
+
+    try:
+        rows = (
+            filing_rows
+            if filing_rows is not None
+            else fetch_nse_quarterly_results(symbols, throttle_seconds=throttle_seconds)
+        )
+        src = _get_or_create_source(
+            session,
+            name=NSE_FILINGS_SOURCE,
+            source_type="nse_filing",
+            base_url="https://www.nseindia.com/companies-listing/corporate-filings-financial-results",
+            is_verified=True,
+            description="Official NSE Corporate Filings Quarterly Results (INR Cr).",
+        )
+        comp_by_sym = {c.nse_symbol.upper(): c for c in session.scalars(select(Company)).all()}
+        fy_by_lbl = {fy.fy_label: fy for fy in session.scalars(select(FinancialYear)).all()}
+
+        inserted = 0
+        updated = 0
+        for r in rows:
+            comp = comp_by_sym.get(r.nse_symbol.upper())
+            if comp is None:
+                continue
+            fy = fy_by_lbl.get(r.fy_label)
+            if fy is None:
+                digits = "".join(ch for ch in r.fy_label if ch.isdigit())
+                end_yr = 2000 + int(digits) if digits else 2026
+                fy = FinancialYear(fy_label=r.fy_label, fy_end_year=end_yr)
+                session.add(fy)
+                session.flush()
+                fy_by_lbl[r.fy_label] = fy
+
+            ebit_val = round(r.pbt_cr + (r.interest_cr or 0.0), 2) if r.pbt_cr is not None else None
+            pairs = [
+                ("revenue", r.revenue_cr, "INR_CR"),
+                ("net_profit", r.net_profit_cr, "INR_CR"),
+                ("ebit", ebit_val, "INR_CR"),
+                ("eps", r.eps, "INR"),
+            ]
+            for m_name, val, unit in pairs:
+                if val is None:
+                    continue
+                existing = session.scalar(
+                    select(FinancialMetric).where(
+                        FinancialMetric.company_id == comp.id,
+                        FinancialMetric.financial_year_id == fy.id,
+                        FinancialMetric.statement_type == "standalone",
+                        FinancialMetric.statement_period == "quarterly",
+                        FinancialMetric.period_label == r.period_label,
+                        FinancialMetric.metric_name == m_name,
+                        FinancialMetric.source_id == src.id,
+                    )
+                )
+                if existing is None:
+                    session.add(
+                        FinancialMetric(
+                            company_id=comp.id,
+                            financial_year_id=fy.id,
+                            source_id=src.id,
+                            statement_type="standalone",
+                            statement_period="quarterly",
+                            period_label=r.period_label,
+                            metric_name=m_name,
+                            metric_value=val,
+                            unit=unit,
+                            is_reported=True,
+                            verification_status="verified",
+                            data_label=f"Official NSE Filing ({r.period_label})",
+                            source_document=r.source_url,
+                            reporting_date=r.to_date,
+                            retrieval_date=now,
+                        )
+                    )
+                    inserted += 1
+                else:
+                    existing.metric_value = val
+                    existing.reporting_date = r.to_date
+                    existing.retrieval_date = now
+                    updated += 1
+
+        job.status = "completed"
+        job.records_processed = len(rows)
+        job.records_inserted = inserted
+        job.records_updated = updated
+        job.completed_at = datetime.now(UTC)
+        session.commit()
+        return {
+            "status": "completed",
+            "processed_rows": len(rows),
+            "inserted_metrics": inserted,
+            "updated_metrics": updated,
+        }
     except Exception as exc:
         job.status = "failed"
         job.error_message = str(exc)

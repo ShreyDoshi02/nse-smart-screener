@@ -12,6 +12,7 @@ from backend.services.ingestion_service import (
     sync_nse_company_master,
     sync_nse_mcp_historical_prices,
     sync_nse_mcp_market_prices,
+    sync_nse_quarterly_filings,
 )
 from core.local_scheduler import get_local_schedule_status
 from data.sample.demo_dataset import seed_demo_database
@@ -24,7 +25,7 @@ from database.models import (
     ImportedFile,
     IngestionJob,
 )
-from frontend.components.ui_helpers import render_provenance_banner
+from frontend.components.ui_helpers import render_database_provenance_banner
 from integrations.market_data.base import list_registered_providers
 
 
@@ -34,7 +35,7 @@ def render_data_management(session: Session) -> None:
         "Permanent zero-cost market data integration, strict verification classification, "
         "coverage diagnostics, and provenance audit logs."
     )
-    render_provenance_banner()
+    render_database_provenance_banner(session)
 
     # 1. Zero-Cost Official NSE Data Sync Controls
     st.markdown(
@@ -58,10 +59,10 @@ def render_data_management(session: Session) -> None:
                 except Exception as exc:
                     st.error(f"NSE Master sync failed (existing data retained): {exc}")
     with s2:
-        if st.button("Sync Delayed Market Prices (NSE MCP)", use_container_width=True):
-            with st.spinner("Fetching delayed quotes from Official NSE MCP (throttled)..."):
+        if st.button("Sync All Delayed Prices (NSE MCP)", use_container_width=True):
+            with st.spinner("Fetching all NSE delayed quotes from Official NSE MCP (throttled)..."):
                 try:
-                    res = sync_nse_mcp_market_prices(session, max_companies=1500)
+                    res = sync_nse_mcp_market_prices(session, max_companies=None)
                     st.success(
                         f"Delayed quotes updated: {res['processed']} fetched "
                         f"({res['inserted']} new, {res['updated']} updated). Status: Delayed (1–3 min)."
@@ -70,11 +71,12 @@ def render_data_management(session: Session) -> None:
                     st.error(f"NSE MCP quote sync failed (last verified prices retained): {exc}")
     with s3:
         hist_syms_raw = st.text_input(
-            "Symbols for EOD History (comma-separated)",
+            "Symbols for EOD History & Filings (comma-separated)",
             value="TCS,INFY,RELIANCE,HDFCBANK,PIDILITIND",
             label_visibility="collapsed",
         )
-        if st.button("Sync Bhavcopy EOD History (NSE MCP)", use_container_width=True):
+        c3a, c3b = st.columns(2)
+        if c3a.button("Sync Bhavcopy EOD", use_container_width=True):
             syms = [s.strip().upper() for s in hist_syms_raw.split(",") if s.strip()]
             if syms:
                 with st.spinner(f"Fetching EOD OHLCV history for {len(syms)} symbols..."):
@@ -86,6 +88,20 @@ def render_data_management(session: Session) -> None:
                         )
                     except Exception as exc:
                         st.error(f"Bhavcopy history sync failed: {exc}")
+        if c3b.button("Sync NSE Filings", use_container_width=True):
+            syms = [s.strip().upper() for s in hist_syms_raw.split(",") if s.strip()]
+            if syms:
+                with st.spinner(
+                    f"Fetching official NSE quarterly filings for {len(syms)} symbols..."
+                ):
+                    try:
+                        res = sync_nse_quarterly_filings(session, symbols=syms)
+                        st.success(
+                            f"NSE Filings synced: {res['inserted_metrics']} inserted, "
+                            f"{res['updated_metrics']} updated."
+                        )
+                    except Exception as exc:
+                        st.error(f"Official NSE filings sync failed: {exc}")
 
     # 2. Strict Zero-Hallucination Data-Quality Report & Coverage Matrix
     st.markdown(

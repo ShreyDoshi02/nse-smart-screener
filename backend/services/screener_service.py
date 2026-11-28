@@ -471,11 +471,16 @@ def get_company_detail(
     # Latest 5 available years displayed latest-first
     five_year_latest_first = list(reversed(computed.yearly_records[-5:]))
 
-    latest_md = session.scalar(
-        select(MarketData)
-        .where(MarketData.company_id == comp.id)
-        .order_by(MarketData.as_of_date.desc())
-        .limit(1)
+    md_candidates = session.scalars(
+        select(MarketData).where(MarketData.company_id == comp.id)
+    ).all()
+    latest_md = (
+        sorted(
+            md_candidates,
+            key=lambda m: (_priority_rank(m.verification_status), -m.as_of_date.toordinal(), -m.id),
+        )[0]
+        if md_candidates
+        else None
     )
     latest_metric_dt = session.scalar(
         select(func.max(FinancialMetric.retrieval_date)).where(

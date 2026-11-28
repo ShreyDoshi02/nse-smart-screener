@@ -62,6 +62,13 @@ def render_company_analysis(
     notes = detail["mentor_notes"]
     computed = detail["computed"]
 
+    price_status = comp.get("price_status") or "Unavailable"
+    if price_status == "Delayed":
+        st.markdown(
+            f'<span class="badge badge-verified">VERIFIED PRICE · DELAYED (1–3 MIN)</span> '
+            f'<span style="color:#94A3B8;font-size:0.85rem;">Official NSE Market Data MCP · {comp.get("price_as_of") or ""}</span>',
+            unsafe_allow_html=True,
+        )
     render_provenance_banner(comp["verification_status"], comp["data_label"])
 
     # Interactive 3D Company Financial Stage driven strictly by 5-year revenue & latest ROE

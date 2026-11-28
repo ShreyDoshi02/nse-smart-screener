@@ -80,9 +80,24 @@ def render_provenance_banner(verification_status: str = "demo", label: str = "")
             f'<span class="badge badge-verified">VERIFIED DATA</span> {label}',
             unsafe_allow_html=True,
         )
-    elif verification_status == "user_imported":
+    elif verification_status == "mixed":
         st.markdown(
-            f'<span class="badge badge-verified">USER IMPORTED DATA</span> {label}',
+            f'<div class="provenance-banner" style="border-left-color:#38BDF8; '
+            f"border-color:rgba(56,189,248,0.35); color:#E2E8F0; "
+            f'background:linear-gradient(90deg, rgba(56,189,248,0.12) 0%, rgba(15,23,46,0.82) 100%);">'
+            f"<strong>Data Provenance:</strong> {label}</div>",
+            unsafe_allow_html=True,
+        )
+    elif verification_status in {"user_imported", "unverified"}:
+        st.markdown(
+            f'<span class="badge badge-verified">UNVERIFIED USER IMPORT</span> {label}',
+            unsafe_allow_html=True,
+        )
+    elif verification_status == "unavailable":
+        st.markdown(
+            '<div class="provenance-banner"><strong>No Verified Financial Statements Yet:</strong> '
+            "Market price & company master may be synced, while annual financial statements are N/A "
+            "until official filings are imported via <em>Excel Import</em>.</div>",
             unsafe_allow_html=True,
         )
     else:
@@ -92,6 +107,36 @@ def render_provenance_banner(verification_status: str = "demo", label: str = "")
             "Upload verified company spreadsheets via <em>Excel Import</em> to add verified records.</div>",
             unsafe_allow_html=True,
         )
+
+
+def render_database_provenance_banner(session: object, *, verified_only: bool = False) -> None:
+    """Render an accurate database-wide provenance banner reflecting real vs demo coverage."""
+    from backend.services.ingestion_service import get_data_quality_report
+
+    qrep = get_data_quality_report(session)  # type: ignore[arg-type]
+    total_cos = qrep["total_companies"]
+    v_prices = qrep["companies_with_verified_prices"]
+    v_annual = qrep["companies_with_verified_annual_financials"]
+    v_qtr = qrep["companies_with_verified_quarterly_financials"]
+
+    if verified_only:
+        msg = (
+            f"VERIFIED REAL DATA MODE — {total_cos:,} NSE Master companies · "
+            f"{v_prices:,} Delayed Prices (Official NSE MCP) · "
+            f"{v_annual:,} Verified Annual Filings · {v_qtr:,} Quarterly Filings. "
+            "All DEMO and UNVERIFIED records are excluded."
+        )
+        render_provenance_banner("mixed", msg)
+    elif v_prices > 0 or total_cos > 120 or v_annual > 0:
+        msg = (
+            f"Official NSE Master ({total_cos:,} companies) & Delayed Market Prices ({v_prices:,} quotes, 1–3 min delay) are active. "
+            f"Verified Annual Filings: {v_annual:,} · Verified Quarterly Filings: {v_qtr:,}. "
+            f"({qrep['demo_only_companies']} sample companies still include DEMO 5Y ratios for testing — "
+            "check 'Verified Real Data Only' to exclude demo financials.)"
+        )
+        render_provenance_banner("mixed", msg)
+    else:
+        render_provenance_banner("demo")
 
 
 def format_num(val: float | None, suffix: str = "", prefix: str = "", decimals: int = 2) -> str:

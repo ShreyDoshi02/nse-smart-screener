@@ -12,13 +12,13 @@ from backend.services.screener_service import (
     rename_strategy,
     strategy_model_to_spec,
 )
-from frontend.components.ui_helpers import render_provenance_banner
+from frontend.components.ui_helpers import render_database_provenance_banner
 
 
 def render_saved_screeners(session: Session) -> None:
     st.title("Saved Screeners")
     st.caption("Manage, load, rename, or remove saved fundamental screening strategies.")
-    render_provenance_banner()
+    render_database_provenance_banner(session)
 
     strategies = list_strategies(session)
     if not strategies:

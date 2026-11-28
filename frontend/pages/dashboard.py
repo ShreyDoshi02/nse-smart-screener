@@ -19,8 +19,8 @@ from frontend.components.scene_3d import render_3d_telemetry_stage
 from frontend.components.ui_helpers import (
     format_num,
     navigate_to_company,
+    render_database_provenance_banner,
     render_kpi_card,
-    render_provenance_banner,
 )
 
 
@@ -30,14 +30,13 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
         "Database-driven Indian equity screening overview. "
         "Financial accuracy and provenance are tracked for every record."
     )
-    render_provenance_banner()
-
     verified_only = st.checkbox(
         "Verified Real Data Only (exclude DEMO / UNVERIFIED records)",
         value=bool(st.session_state.get("verified_only_mode", False)),
         key="dash_verified_only",
     )
     st.session_state["verified_only_mode"] = verified_only
+    render_database_provenance_banner(session, verified_only=verified_only)
 
     summary = get_dashboard_summary(session, strategy=active_strategy, verified_only=verified_only)
     kpis = summary["kpis"]

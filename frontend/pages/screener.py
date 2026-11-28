@@ -28,8 +28,8 @@ from database.models import Company
 from frontend.components.ui_helpers import (
     format_num,
     navigate_to_company,
+    render_database_provenance_banner,
     render_kpi_card,
-    render_provenance_banner,
 )
 
 
@@ -47,14 +47,13 @@ def render_screener(session: Session, formula_config: FormulaConfig) -> None:
         "Screen NSE-listed companies across multi-year fundamental ratios, consistency, "
         "leverage, valuation, and growth rules."
     )
-    render_provenance_banner()
-
     verified_only = st.checkbox(
         "Verified Real Data Only (exclude DEMO / UNVERIFIED records from screening)",
         value=bool(st.session_state.get("verified_only_mode", False)),
         key="scr_verified_only",
     )
     st.session_state["verified_only_mode"] = verified_only
+    render_database_provenance_banner(session, verified_only=verified_only)
 
     # Load saved strategy selector
     saved_models = list_strategies(session)
