@@ -46,6 +46,7 @@ def render_kpi_card(
     *,
     ring_pct: float | None = None,
     accent_color: str = "#38BDF8",
+    delay_ms: int = 0,
 ) -> None:
     """Render a depth-layered 3D glassmorphic KPI card with optional HUD ring."""
     sub_html = f'<div class="kpi-sub">{subtext}</div>' if subtext else ""
@@ -53,10 +54,13 @@ def render_kpi_card(
     st.markdown(
         f"""
         <div class="kpi-card-wrap">
-          <div class="kpi-card" style="border-top-color: {accent_color};">
+          <div class="kpi-card" style="border-top-color: {accent_color}; animation-delay: {delay_ms}ms;">
             <div class="kpi-card-row">
               <div>
-                <div class="kpi-label" style="color: {accent_color};">{label}</div>
+                <div class="kpi-label" style="color: {accent_color};">
+                  <span class="hud-live-dot" style="background: {accent_color}; color: {accent_color};"></span>
+                  <span>{label}</span>
+                </div>
                 <div class="kpi-value">{value}</div>
                 {sub_html}
               </div>

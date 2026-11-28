@@ -64,6 +64,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             f"{kpis['total_companies']:,}",
             "Active NSE symbols in database",
             accent_color="#38BDF8",
+            delay_ms=0,
         )
     with c2:
         render_kpi_card(
@@ -71,6 +72,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             f"{kpis['total_screened']:,}",
             f"Strategy: {summary['active_strategy_name']} ({kpis['elapsed_ms']:.1f} ms)",
             accent_color="#818CF8",
+            delay_ms=70,
         )
     with c3:
         render_kpi_card(
@@ -79,6 +81,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             f"{pass_rate:.1f}% pass rate",
             ring_pct=pass_rate,
             accent_color="#10B981",
+            delay_ms=140,
         )
 
     c4, c5, c6 = st.columns(3)
@@ -90,6 +93,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             "Includes failed rules & insufficient data",
             ring_pct=fail_rate,
             accent_color="#FB7185",
+            delay_ms=210,
         )
     with c5:
         render_kpi_card(
@@ -97,6 +101,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             f"{kpis['active_strategies']:,}",
             "Saved in database",
             accent_color="#F59E0B",
+            delay_ms=280,
         )
     with c6:
         last_dt = kpis["last_update"]
@@ -106,6 +111,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             dt_str,
             f"Latest source: {kpis['last_import_name']}",
             accent_color="#38BDF8",
+            delay_ms=350,
         )
 
     # Distribution Charts

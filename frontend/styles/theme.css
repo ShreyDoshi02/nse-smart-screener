@@ -1,7 +1,8 @@
 /* ==========================================================================
    NSE Smart Screener — Premium 3D Dark Obsidian Glass HUD Theme
-   Inspired by 3D layered financial telemetry & dark glassmorphism aesthetics.
-   Preserves readability, accessibility, and full functional compatibility.
+   Visual language: 4 Dark HUD Reference Images (obsidian glass, cyan/coral glow)
+   Motion choreography: Inspired by alendei.com/media (cubic-bezier(.22,1,.36,1),
+   staggered expo reveals, ambient float, dot-pulse, tactile press, reduced-motion).
    ========================================================================== */
 
 :root {
@@ -19,8 +20,10 @@
     --text-primary: #f1f5f9;
     --text-secondary: #cbd5e1;
     --text-muted: #94a3b8;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
     --shadow-3d: 0 18px 40px -12px rgba(2, 6, 23, 0.78), 0 0 24px -8px rgba(56, 189, 248, 0.16);
-    --shadow-3d-hover: 0 26px 52px -12px rgba(2, 6, 23, 0.9), 0 0 32px -6px rgba(56, 189, 248, 0.32);
+    --shadow-3d-hover: 0 26px 52px -12px rgba(2, 6, 23, 0.9), 0 0 34px -6px rgba(56, 189, 248, 0.36);
 }
 
 /* Layered atmospheric canvas background */
@@ -37,6 +40,7 @@
     background: rgba(6, 10, 23, 0.55) !important;
     backdrop-filter: blur(10px);
     border-bottom: 1px solid rgba(56, 189, 248, 0.12);
+    transition: background-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
 
 .main .block-container {
@@ -64,16 +68,16 @@ section[data-testid="stSidebar"] .stRadio label {
     padding: 0.45rem 0.7rem;
     border-radius: 8px;
     border: 1px solid transparent;
-    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    transition: transform 0.28s var(--ease), background-color 0.28s var(--ease), border-color 0.28s var(--ease);
 }
 
 section[data-testid="stSidebar"] .stRadio label:hover {
-    background: rgba(56, 189, 248, 0.10);
-    border-color: rgba(56, 189, 248, 0.28);
-    transform: translateX(4px);
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.34);
+    transform: translateX(6px);
 }
 
-/* Depth-based 3D KPI Cards */
+/* Depth-based 3D KPI Cards with Alendei-style Easing & Ambient Motion */
 .kpi-card-wrap {
     perspective: 1000px;
     margin-bottom: 0.85rem;
@@ -90,7 +94,7 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     padding: 1rem 1.15rem;
     box-shadow: var(--shadow-3d);
     transform-style: preserve-3d;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+    transition: transform 0.42s var(--ease), box-shadow 0.42s var(--ease), border-color 0.35s var(--ease);
     overflow: hidden;
 }
 
@@ -98,14 +102,15 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(125deg, rgba(56, 189, 248, 0.12) 0%, transparent 45%, rgba(168, 85, 247, 0.08) 100%);
+    background: linear-gradient(125deg, rgba(56, 189, 248, 0.14) 0%, transparent 45%, rgba(168, 85, 247, 0.10) 100%);
     pointer-events: none;
+    transition: opacity 0.42s var(--ease);
 }
 
 .kpi-card:hover {
-    transform: translateY(-4px) rotateX(3deg) rotateY(-2deg);
+    transform: translateY(-6px) rotateX(3.5deg) rotateY(-2.5deg) scale(1.012);
     box-shadow: var(--shadow-3d-hover);
-    border-color: rgba(56, 189, 248, 0.62);
+    border-color: rgba(56, 189, 248, 0.72);
 }
 
 .kpi-card-row {
@@ -116,12 +121,24 @@ section[data-testid="stSidebar"] .stRadio label:hover {
 }
 
 .kpi-label {
+    display: flex;
+    align-items: center;
+    gap: 0.42rem;
     font-size: 0.74rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.07em;
     color: var(--cyan-glow);
     margin-bottom: 0.3rem;
+}
+
+.hud-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    display: inline-block;
+    flex-shrink: 0;
+    box-shadow: 0 0 8px currentColor;
 }
 
 .kpi-value {
@@ -144,6 +161,11 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     height: 52px;
     flex-shrink: 0;
     filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.45));
+    transition: transform 0.45s var(--ease-pop);
+}
+
+.kpi-card:hover .kpi-ring {
+    transform: scale(1.08) rotate(6deg);
 }
 
 /* Glass Surface Containers for Charts & Panels */
@@ -166,6 +188,11 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    transition: transform 0.25s var(--ease);
+}
+
+.badge:hover {
+    transform: translateY(-1px);
 }
 
 .badge-pass {
@@ -219,7 +246,7 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     text-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
 }
 
-/* Streamlit Buttons — 3D Tactile Glow */
+/* Streamlit Buttons — Alendei Tactile Motion & Hover Lift */
 .stButton > button,
 .stDownloadButton > button {
     background: linear-gradient(135deg, rgba(24, 42, 82, 0.92) 0%, rgba(15, 25, 52, 0.96) 100%) !important;
@@ -227,15 +254,21 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     border: 1px solid rgba(56, 189, 248, 0.35) !important;
     border-radius: 8px !important;
     box-shadow: 0 6px 18px rgba(2, 6, 23, 0.5) !important;
-    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+    transition: transform 0.24s var(--ease), box-shadow 0.24s var(--ease), border-color 0.24s var(--ease) !important;
 }
 
 .stButton > button:hover,
 .stDownloadButton > button:hover {
     transform: translateY(-2px);
-    border-color: rgba(56, 189, 248, 0.78) !important;
-    box-shadow: 0 10px 24px rgba(56, 189, 248, 0.22) !important;
+    border-color: rgba(56, 189, 248, 0.82) !important;
+    box-shadow: 0 12px 26px rgba(56, 189, 248, 0.26) !important;
     color: #ffffff !important;
+}
+
+.stButton > button:active,
+.stDownloadButton > button:active {
+    transform: translateY(2px) scale(0.985) !important;
+    box-shadow: 0 2px 8px rgba(2, 6, 23, 0.65) !important;
 }
 
 .stButton > button[kind="primary"] {
@@ -252,6 +285,7 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     border: 1px solid rgba(99, 102, 241, 0.22) !important;
     border-radius: 12px !important;
     backdrop-filter: blur(10px);
+    transition: border-color 0.32s var(--ease), box-shadow 0.32s var(--ease), transform 0.32s var(--ease);
 }
 
 [data-testid="stMetric"] {
@@ -265,11 +299,13 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     border-radius: 14px;
     padding: 0.45rem;
     box-shadow: var(--shadow-3d);
-    transition: transform 0.25s ease, border-color 0.25s ease;
+    transition: transform 0.38s var(--ease), border-color 0.38s var(--ease), box-shadow 0.38s var(--ease);
 }
 
 [data-testid="stPlotlyChart"]:hover {
-    border-color: rgba(56, 189, 248, 0.45);
+    transform: translateY(-3px);
+    border-color: rgba(56, 189, 248, 0.52);
+    box-shadow: var(--shadow-3d-hover);
 }
 
 [data-testid="stDataFrame"] {
@@ -278,30 +314,76 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     overflow: hidden;
 }
 
-/* Subtle Entrance Animation (Respects Reduced Motion) */
+/* ==========================================================================
+   Alendei-Inspired Motion Choreography (Keyframes & Staggered Reveals)
+   ========================================================================== */
 @media (prefers-reduced-motion: no-preference) {
-    @keyframes hudFadeIn {
-        from {
+    @keyframes alendeiRevealUp {
+        0% {
             opacity: 0;
-            transform: translateY(8px) scale(0.995);
+            transform: translateY(20px) scale(0.985);
         }
-        to {
+        100% {
             opacity: 1;
             transform: translateY(0) scale(1);
         }
     }
+
+    @keyframes alendeiFloat {
+        0%, 100% {
+            transform: translateY(0px) rotate(0deg);
+        }
+        50% {
+            transform: translateY(-6px) rotate(-1.2deg);
+        }
+    }
+
+    @keyframes alendeiDotPulse {
+        0%, 100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        50% {
+            opacity: 0.45;
+            transform: scale(0.62);
+        }
+    }
+
     .main .block-container {
-        animation: hudFadeIn 0.38s ease-out;
+        animation: alendeiRevealUp 0.62s var(--ease) both;
+    }
+
+    .kpi-card {
+        animation: alendeiRevealUp 0.68s var(--ease) both;
+    }
+
+    .kpi-ring {
+        animation: alendeiFloat 5.5s ease-in-out infinite;
+    }
+
+    .hud-live-dot {
+        animation: alendeiDotPulse 2.2s ease-in-out infinite;
+    }
+
+    [data-testid="stPlotlyChart"],
+    [data-testid="stExpander"],
+    [data-testid="stMetric"],
+    .section-header {
+        animation: alendeiRevealUp 0.72s var(--ease) both;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .kpi-card,
-    .stButton > button,
-    section[data-testid="stSidebar"] .stRadio label {
-        transition: none !important;
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.001ms !important;
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
     }
-    .kpi-card:hover {
+    .kpi-card:hover,
+    [data-testid="stPlotlyChart"]:hover {
         transform: none !important;
     }
 }
@@ -315,7 +397,8 @@ section[data-testid="stSidebar"] .stRadio label:hover {
     .kpi-value {
         font-size: 1.25rem;
     }
-    .kpi-card:hover {
+    .kpi-card:hover,
+    [data-testid="stPlotlyChart"]:hover {
         transform: none;
     }
 }
