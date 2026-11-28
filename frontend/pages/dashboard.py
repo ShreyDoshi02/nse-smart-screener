@@ -1,15 +1,21 @@
-"""Module 1: Main Financial Analytics Dashboard."""
+"""Module 1: Main Financial Analytics Dashboard (3D Glass HUD Enhanced)."""
 
 from __future__ import annotations
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 from sqlalchemy.orm import Session
 
 from backend.services.screener_service import get_dashboard_summary
 from core.screening_engine import ScreeningStrategySpec
-from frontend.components.charts import chart_mcap_distribution, chart_sector_distribution
+from frontend.components.charts import (
+    chart_3d_factor_universe,
+    chart_dashboard_growth,
+    chart_dashboard_roe_roce,
+    chart_mcap_distribution,
+    chart_sector_distribution,
+)
+from frontend.components.scene_3d import render_3d_telemetry_stage
 from frontend.components.ui_helpers import (
     format_num,
     navigate_to_company,
@@ -28,6 +34,28 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
 
     summary = get_dashboard_summary(session, strategy=active_strategy)
     kpis = summary["kpis"]
+    pass_rate = (kpis["passing_count"] / max(1, kpis["total_screened"])) * 100.0
+
+    # Interactive 3D Telemetry Stage (driven strictly by real DB sector & pass-rate metrics)
+    sector_bars = [
+        {
+            "label": row["Sector"][:10],
+            "value": float(row["Passing"]),
+            "highlight": row["Passing"] > 0,
+        }
+        for row in summary["sector_distribution"]
+    ]
+    render_3d_telemetry_stage(
+        title=f"NSE Fundamental Command — {summary['active_strategy_name']}",
+        subtitle=(
+            f"{kpis['total_screened']:,} companies evaluated in {kpis['elapsed_ms']:.1f} ms · "
+            f"{kpis['passing_count']:,} qualifying companies across {len(sector_bars)} sectors."
+        ),
+        bars=sector_bars,
+        ring_label="Screen Pass Rate",
+        ring_pct=pass_rate,
+        height=255,
+    )
 
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -35,32 +63,40 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             "Total Listed Companies",
             f"{kpis['total_companies']:,}",
             "Active NSE symbols in database",
+            accent_color="#38BDF8",
         )
     with c2:
         render_kpi_card(
             "Total Companies Screened",
             f"{kpis['total_screened']:,}",
             f"Strategy: {summary['active_strategy_name']} ({kpis['elapsed_ms']:.1f} ms)",
+            accent_color="#818CF8",
         )
     with c3:
         render_kpi_card(
             "Companies Passing",
             f"{kpis['passing_count']:,}",
-            f"{(kpis['passing_count'] / max(1, kpis['total_screened']) * 100):.1f}% pass rate",
+            f"{pass_rate:.1f}% pass rate",
+            ring_pct=pass_rate,
+            accent_color="#10B981",
         )
 
     c4, c5, c6 = st.columns(3)
     with c4:
+        fail_rate = (kpis["failing_count"] / max(1, kpis["total_screened"])) * 100.0
         render_kpi_card(
             "Companies Failing",
             f"{kpis['failing_count']:,}",
             "Includes failed rules & insufficient data",
+            ring_pct=fail_rate,
+            accent_color="#FB7185",
         )
     with c5:
         render_kpi_card(
             "Active Screening Strategies",
             f"{kpis['active_strategies']:,}",
             "Saved in database",
+            accent_color="#F59E0B",
         )
     with c6:
         last_dt = kpis["last_update"]
@@ -69,6 +105,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             "Last Successful Data Update",
             dt_str,
             f"Latest source: {kpis['last_import_name']}",
+            accent_color="#38BDF8",
         )
 
     # Distribution Charts
@@ -93,6 +130,16 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
         else:
             st.info("No market-cap distribution data available.")
 
+    # Interactive 3D Fundamental Space Explorer (ROE x ROCE x 5Y Sales Growth)
+    if summary["all_outcomes"]:
+        with st.expander(
+            "Interactive 3D Fundamental Space (ROE × ROCE × 5Y Sales Growth)", expanded=True
+        ):
+            st.plotly_chart(
+                chart_3d_factor_universe(summary["all_outcomes"]),
+                use_container_width=True,
+            )
+
     # ROE & Growth Comparison among Top Qualifying Companies
     top20 = summary["top_20_passing"]
     if top20:
@@ -114,55 +161,9 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
         )
         g1, g2 = st.columns(2)
         with g1:
-            fig_roe = go.Figure()
-            fig_roe.add_trace(
-                go.Bar(
-                    x=comp_df["Symbol"],
-                    y=comp_df["ROE (%)"],
-                    name="ROE (%)",
-                    marker_color="#1B365D",
-                )
-            )
-            fig_roe.add_trace(
-                go.Bar(
-                    x=comp_df["Symbol"],
-                    y=comp_df["ROCE (%)"],
-                    name="ROCE (%)",
-                    marker_color="#0D9488",
-                )
-            )
-            fig_roe.update_layout(
-                title="ROE vs ROCE (Top Passing Companies)",
-                barmode="group",
-                template="plotly_white",
-                height=320,
-            )
-            st.plotly_chart(fig_roe, use_container_width=True)
+            st.plotly_chart(chart_dashboard_roe_roce(comp_df), use_container_width=True)
         with g2:
-            fig_gr = go.Figure()
-            fig_gr.add_trace(
-                go.Bar(
-                    x=comp_df["Symbol"],
-                    y=comp_df["5Y Sales CAGR (%)"],
-                    name="5Y Sales CAGR (%)",
-                    marker_color="#64748B",
-                )
-            )
-            fig_gr.add_trace(
-                go.Bar(
-                    x=comp_df["Symbol"],
-                    y=comp_df["5Y Profit CAGR (%)"],
-                    name="5Y Profit CAGR (%)",
-                    marker_color="#1B365D",
-                )
-            )
-            fig_gr.update_layout(
-                title="5-Year Sales vs Profit CAGR (Top Passing)",
-                barmode="group",
-                template="plotly_white",
-                height=320,
-            )
-            st.plotly_chart(fig_gr, use_container_width=True)
+            st.plotly_chart(chart_dashboard_growth(comp_df), use_container_width=True)
 
     # Top 20 Qualifying Companies with VIEW DETAILS
     st.markdown(
@@ -219,7 +220,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
             )
         else:
             st.info(
-                "No persisted screening runs yet. Enable 'Save run snapshot' in Stock Screener."
+                "No persisted screening runs yet. Enable 'Log Screening Run to DB' in Stock Screener."
             )
     with r2:
         st.subheader("Recent Data Imports", anchor=False)

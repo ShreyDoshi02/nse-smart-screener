@@ -26,3 +26,12 @@
   - `pytest tests/unit tests/integration -v`: 21 passed.
   - `scripts/benchmark_screener.py`: 2,000 companies screened in 44.97 ms (< 2,000 ms requirement).
   - `ruff check --ignore E501 .` & `ruff format --check .`: all checks passed.
+
+## 2026-11-28 — Premium 3D Dark HUD Visual Transformation
+- **Work Completed:**
+  - Upgraded `.streamlit/config.toml` and `frontend/styles/theme.css` to a Dark Obsidian Glass HUD theme inspired by the 4 visual references (layered atmospheric gradients, `backdrop-filter` glass cards, CSS 3D perspective card tilt, glowing SVG HUD progress rings, tactile buttons, `prefers-reduced-motion` support, responsive mobile adjustments).
+  - Created `frontend/components/scene_3d.py` featuring a live-data-driven interactive Three.js WebGL 3D Telemetry Stage (extruded 3D sector/yearly bars, luminous orbital pass-rate torus ring, mouse-responsive perspective camera, automatic 3D Canvas fallback, and WebGL resource disposal on unload).
+  - Upgraded `frontend/components/charts.py` to Dark HUD Plotly aesthetics with translucent area fills and added interactive 3D Factor Space (`go.Scatter3d` for ROE × ROCE × 5Y Sales Growth).
+  - Integrated 3D visual enhancements into `frontend/app.py`, `frontend/components/ui_helpers.py`, `frontend/pages/dashboard.py`, `frontend/pages/screener.py`, and `frontend/pages/company_analysis.py` without altering any backend, DB, calculation, or functional behavior.
+- **Tests Performed:**
+  - Verified Ruff formatting/linting, full 21-test Pytest suite, and live browser navigation across Dashboard, Stock Screener, and Company Analysis.

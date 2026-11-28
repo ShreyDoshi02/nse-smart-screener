@@ -1,4 +1,4 @@
-"""Shared Streamlit UI helpers, CSS loader, KPI cards, and provenance badges."""
+"""Shared Streamlit UI helpers, CSS loader, 3D KPI cards, and provenance badges."""
 
 from __future__ import annotations
 
@@ -10,23 +10,59 @@ from core.config import DEMO_DATA_LABEL
 
 
 def load_custom_css() -> None:
-    """Inject institutional CSS styling once per render."""
+    """Inject institutional 3D dark-glass CSS styling once per render."""
     css_path = Path(__file__).resolve().parent.parent / "styles" / "theme.css"
     if css_path.exists():
         st.markdown(
-            f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True
+            f"<style>{css_path.read_text(encoding='utf-8')}</style>",
+            unsafe_allow_html=True,
         )
 
 
-def render_kpi_card(label: str, value: str, subtext: str = "") -> None:
-    """Render a clean institutional KPI card."""
+def _svg_hud_ring(pct: float, color: str = "#38BDF8") -> str:
+    """Return a compact glowing SVG circular progress ring inspired by HUD telemetry."""
+    clamped = max(0.0, min(100.0, float(pct)))
+    radius = 20
+    circumference = 2 * 3.14159265 * radius
+    offset = circumference * (1.0 - clamped / 100.0)
+    return (
+        f'<svg class="kpi-ring" viewBox="0 0 52 52" aria-hidden="true">'
+        f'<circle cx="26" cy="26" r="{radius}" fill="none" '
+        f'stroke="rgba(148,163,184,0.22)" stroke-width="4.5" />'
+        f'<circle cx="26" cy="26" r="{radius}" fill="none" '
+        f'stroke="{color}" stroke-width="4.5" stroke-linecap="round" '
+        f'stroke-dasharray="{circumference:.2f}" stroke-dashoffset="{offset:.2f}" '
+        f'transform="rotate(-90 26 26)" />'
+        f'<text x="26" y="30" text-anchor="middle" fill="#F8FAFC" '
+        f'font-size="10.5" font-weight="700">{clamped:.0f}%</text>'
+        f"</svg>"
+    )
+
+
+def render_kpi_card(
+    label: str,
+    value: str,
+    subtext: str = "",
+    *,
+    ring_pct: float | None = None,
+    accent_color: str = "#38BDF8",
+) -> None:
+    """Render a depth-layered 3D glassmorphic KPI card with optional HUD ring."""
     sub_html = f'<div class="kpi-sub">{subtext}</div>' if subtext else ""
+    ring_html = _svg_hud_ring(ring_pct, color=accent_color) if ring_pct is not None else ""
     st.markdown(
         f"""
-        <div class="kpi-card">
-            <div class="kpi-label">{label}</div>
-            <div class="kpi-value">{value}</div>
-            {sub_html}
+        <div class="kpi-card-wrap">
+          <div class="kpi-card" style="border-top-color: {accent_color};">
+            <div class="kpi-card-row">
+              <div>
+                <div class="kpi-label" style="color: {accent_color};">{label}</div>
+                <div class="kpi-value">{value}</div>
+                {sub_html}
+              </div>
+              {ring_html}
+            </div>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,

@@ -28,6 +28,7 @@ from database.models import Company
 from frontend.components.ui_helpers import (
     format_num,
     navigate_to_company,
+    render_kpi_card,
     render_provenance_banner,
 )
 
@@ -453,14 +454,28 @@ def render_screener(session: Session, formula_config: FormulaConfig) -> None:
     if persist_run:
         st.success(f"Logged screening run ({batch.total_evaluated} companies) to database.")
 
-    # KPI bar for current screener results
+    # 3D Depth KPI bar for current screener results
+    pass_pct = (batch.passed_count / max(1, batch.total_evaluated)) * 100.0
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Evaluated", batch.total_evaluated)
-    m2.metric("Passed", batch.passed_count)
-    m3.metric("Failed", batch.failed_count)
-    m4.metric(
-        "Insufficient Data / Time", f"{batch.insufficient_data_count} ({batch.elapsed_ms:.1f} ms)"
-    )
+    with m1:
+        render_kpi_card("Evaluated", f"{batch.total_evaluated:,}", accent_color="#38BDF8")
+    with m2:
+        render_kpi_card(
+            "Passed",
+            f"{batch.passed_count:,}",
+            f"{pass_pct:.1f}% pass rate",
+            ring_pct=pass_pct,
+            accent_color="#10B981",
+        )
+    with m3:
+        render_kpi_card("Failed", f"{batch.failed_count:,}", accent_color="#FB7185")
+    with m4:
+        render_kpi_card(
+            "Insufficient / Speed",
+            f"{batch.insufficient_data_count:,}",
+            f"Evaluated in {batch.elapsed_ms:.1f} ms",
+            accent_color="#F59E0B",
+        )
 
     # Filter, Sort, Search, Pagination, Exports
     rows = screening_outcomes_to_rows(batch.outcomes)

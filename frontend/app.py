@@ -59,7 +59,13 @@ def main() -> None:
         st.session_state["active_strategy"] = default_screening_strategy()
 
     with st.sidebar:
-        st.markdown("## NSE Smart Screener")
+        st.markdown(
+            '<div style="padding:0.4rem 0 0.2rem 0;">'
+            '<span class="badge badge-verified">3D HUD ANALYTICS</span>'
+            '<h2 style="margin:0.45rem 0 0.1rem 0; color:#F8FAFC;">NSE Smart Screener</h2>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
         st.caption("Indian Equity Fundamental Screening & Research")
         st.divider()
         current_idx = (

@@ -1,4 +1,4 @@
-"""Module 3: Company Detail Analysis, 5-Year History, Plotly Charts, and Mentor Notes."""
+"""Module 3: Company Detail Analysis, 3D Trajectory Stage, 5Y History, & Mentor Notes."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from frontend.components.charts import (
     chart_roe_trend,
     chart_sales_vs_profit,
 )
+from frontend.components.scene_3d import render_3d_telemetry_stage
 from frontend.components.ui_helpers import format_num, render_provenance_banner
 
 
@@ -59,8 +60,32 @@ def render_company_analysis(
 
     comp = detail["company"]
     notes = detail["mentor_notes"]
+    computed = detail["computed"]
 
     render_provenance_banner(comp["verification_status"], comp["data_label"])
+
+    # Interactive 3D Company Financial Stage driven strictly by 5-year revenue & latest ROE
+    chron_all = detail["chronological_records"]
+    if chron_all:
+        rev_bars = [
+            {
+                "label": r["fy_label"],
+                "value": float(r["revenue"] or 0.0),
+                "highlight": (r.get("net_profit") or 0.0) < 0,
+            }
+            for r in chron_all
+        ]
+        render_3d_telemetry_stage(
+            title=f"{comp['company_name']} ({comp['nse_symbol']})",
+            subtitle=(
+                f"{comp['sector']} · {comp['industry']} · "
+                f"5Y Revenue trajectory ({chron_all[0]['fy_label']}–{chron_all[-1]['fy_label']})"
+            ),
+            bars=rev_bars,
+            ring_label=f"Latest ROE ({computed.latest_fy or 'FY'})",
+            ring_pct=float(computed.latest_roe or 0.0),
+            height=240,
+        )
 
     # Company Overview Header
     st.subheader(f"{comp['company_name']} (`{comp['nse_symbol']}`)", anchor=False)
@@ -153,16 +178,15 @@ def render_company_analysis(
             '<div class="section-header">Interactive 5-Year Financial Charts</div>',
             unsafe_allow_html=True,
         )
-        chron = detail["chronological_records"]
         ch1, ch2 = st.columns(2)
         with ch1:
-            st.plotly_chart(chart_five_year_sales(chron), use_container_width=True)
-            st.plotly_chart(chart_roe_trend(chron), use_container_width=True)
-            st.plotly_chart(chart_debt_equity_trend(chron), use_container_width=True)
+            st.plotly_chart(chart_five_year_sales(chron_all), use_container_width=True)
+            st.plotly_chart(chart_roe_trend(chron_all), use_container_width=True)
+            st.plotly_chart(chart_debt_equity_trend(chron_all), use_container_width=True)
         with ch2:
-            st.plotly_chart(chart_five_year_profit(chron), use_container_width=True)
-            st.plotly_chart(chart_roce_trend(chron), use_container_width=True)
-            st.plotly_chart(chart_sales_vs_profit(chron), use_container_width=True)
+            st.plotly_chart(chart_five_year_profit(chron_all), use_container_width=True)
+            st.plotly_chart(chart_roce_trend(chron_all), use_container_width=True)
+            st.plotly_chart(chart_sales_vs_profit(chron_all), use_container_width=True)
 
     # Record-level Data Provenance
     with st.expander("View Financial Data Provenance & Audit Records"):
