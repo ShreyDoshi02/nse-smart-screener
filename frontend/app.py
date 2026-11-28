@@ -39,9 +39,11 @@ NAV_ITEMS = [
     "Settings",
 ]
 
+_FAVICON_PATH = Path(__file__).resolve().parent / "assets" / "favicon.png"
+
 st.set_page_config(
     page_title="NSE Smart Screener",
-    page_icon="📊",
+    page_icon=str(_FAVICON_PATH) if _FAVICON_PATH.exists() else "📊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
