@@ -35,3 +35,13 @@
   - Integrated 3D visual enhancements into `frontend/app.py`, `frontend/components/ui_helpers.py`, `frontend/pages/dashboard.py`, `frontend/pages/screener.py`, and `frontend/pages/company_analysis.py` without altering any backend, DB, calculation, or functional behavior.
 - **Tests Performed:**
   - Verified Ruff formatting/linting, full 21-test Pytest suite, and live browser navigation across Dashboard, Stock Screener, and Company Analysis.
+
+## 2026-11-28 — Permanent Zero-Cost Real Market Data Integration
+- **Work Completed:**
+  - Created Git checkpoint tag `checkpoint-before-data-integration` prior to changes.
+  - Removed visible `"3D"` / `"3D model"` text labels from `frontend/app.py`, `frontend/components/scene_3d.py`, `frontend/components/charts.py`, and `frontend/pages/dashboard.py` while keeping all visual styling and animations intact.
+  - Added free official data adapters (`integrations/market_data/nse_master.py` for NSE `EQUITY_L.csv` 2,636+ companies, `integrations/market_data/nse_mcp.py` for Official NSE Capital Market MCP delayed 1–3 min quotes and Official NSE Bhavcopy MCP EOD OHLCV/corporate actions, and optional private `integrations/market_data/upstox_adapter.py` disabled by default).
+  - Extended `database/models.py` with `historical_prices`, `ingestion_jobs`, delayed price metadata, and annual/quarterly statement period tracking, with Alembic migration.
+  - Implemented `backend/services/ingestion_service.py` (throttled, checkpointed ingestion + strict Zero-Hallucination quality report) and `core/local_scheduler.py` (local pending update detection).
+  - Integrated Verified-Only screening toggle, delayed price badges, Data Quality Report, and NSE sync controls into existing pages without changing layout or business calculations.
+  - Created `ZERO_COST_POLICY.md` and staged tests (`20 -> 100 -> 500 -> 1,100` companies) in `tests/integration/test_zero_cost_data_pipeline.py`.

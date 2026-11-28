@@ -1,36 +1,23 @@
 # NSE Smart Screener — Task List
 
-**Current Stage:** Completed MVP Build & Verification
+**Current Stage:** Completed MVP + Kinetic Visuals + Permanent Zero-Cost Market Data Integration
 
 ## Completed
-- [x] Workspace inspection and requirement analysis
-- [x] Architecture, DB schema, financial conventions, and test plan approved
-- [x] Project scaffold (`pyproject.toml`, `.gitignore`, `.env.example`, task tracking)
-- [x] Install Python 3.12, `uv`, and `git`; create `.venv` and Git repository
-- [x] Implement `core/config.py` (settings & configurable formula conventions)
-- [x] Implement `core/financial_calculations.py` (ROE, ROCE, D/E, PE, CAGRs, consistency)
-- [x] Implement `core/screening_engine.py` (AND/OR rules, lookbacks, reason codes, `<2s` for 2,000 rows)
-- [x] Implement `core/validation.py`, `core/explanation_engine.py`, `core/excel_io.py`
-- [x] Implement `database/models.py` (12 tables), `database/connection.py`, Alembic initial migration (`2279b3299bc4`)
-- [x] Generate 120 NSE sample company dataset (6 fiscal years, 10 sectors, labeled DEMO DATA)
-- [x] Write unit tests (`tests/unit/`) for calculations, screening A–E, validation, and 2,000-row benchmark
-- [x] Implement `backend/schemas/` and `backend/services/`
-- [x] Implement FastAPI application (`backend/main.py`, `backend/api/routes.py`)
-- [x] Build Streamlit multi-page application & custom institutional CSS (`frontend/`)
-- [x] Build Module 1: Main Dashboard (DB-driven KPIs & Plotly overview charts)
-- [x] Build Module 2: Stock Screener & Saved Screeners CRUD + CSV/Excel export
-- [x] Build Module 3: Company Detail Page (5Y table, 6 Plotly charts, Mentor Notes)
-- [x] Build Module 4: Excel/CSV Import wizard & Excel-to-Python Comparison interface
-- [x] Build Module 5: Data Management & Provenance explorer + Settings page
-- [x] Implement `integrations/market_data/` & `integrations/ai/` (optional LLM + deterministic fallback)
-- [x] Build Module 7: Smart Financial Assistant page
-- [x] Write integration tests (`tests/integration/`) and Playwright E2E test suite (`tests/e2e/`)
-- [x] Configure `Dockerfile`, `docker-compose.yml`, and `.github/workflows/ci.yml`
-- [x] Complete `README.md`, `DEVELOPMENT_REFERENCE.md`, `PROJECT_ARCHITECTURE.md`
-- [x] Run Ruff lint/format, Pytest unit/integration suite, and 2,000-row benchmark
-- [x] Start live Streamlit UI & FastAPI servers locally
+- [x] Workspace inspection, Git checkpoint (`checkpoint-before-data-integration`), and requirement analysis
+- [x] Core financial & screening engine (`core/`) + 120-company 6Y Demo Dataset
+- [x] Normalized SQLAlchemy 2.x schema + Alembic migrations (`2279b3299bc4`, `e3cfe4eb4758`)
+- [x] FastAPI REST API + 9-page Streamlit Dark Obsidian Glass HUD UI with kinetic motion
+- [x] Removed visible "3D" / "3D model" text labels from UI while keeping visuals intact
+- [x] Official NSE Company Master integration (`EQUITY_L.csv`: 2,636 listed NSE companies)
+- [x] Official NSE Market Data MCP client (`cmmkt/mcp` Delayed 1–3 min quotes; `bhavcopy/cm/mcp` EOD OHLCV & corporate actions)
+- [x] Optional Private Upstox Standard API adapter (disabled by default; zero cost)
+- [x] Strict Zero-Hallucination data classifications (`VERIFIED`, `CALCULATED`, `UNVERIFIED`, `DEMO`), Quality Report & 6-layer Coverage Matrix
+- [x] Local update schedule state inspector (`core/local_scheduler.py`)
+- [x] `ZERO_COST_POLICY.md` created and verified
+- [x] Staged integration tests (`20 -> 100 -> 500 -> 1,100` companies) and 29-test Pytest suite passing
+- [x] Live DB synced with 2,636 NSE equities, 1,225 delayed MCP quotes, and 610 EOD OHLCV bars
 
 ## Optional / Post-MVP Follow-ups
-- [ ] Run Playwright E2E tests after installing browser binaries (`uv run playwright install chromium`)
-- [ ] Verify Docker Compose deployment on a Docker-enabled host
-- [ ] Connect mentor's actual Excel workbook in Excel Comparison for rule calibration
+- [ ] Import official NSE/BSE annual & quarterly financial filing spreadsheets via **Excel Import** to populate `VERIFIED` 5-year financials
+- [ ] Run Playwright E2E browser tests (`uv run playwright install chromium && uv run pytest tests/e2e -m e2e`)
+- [ ] Push local Git repository to GitHub

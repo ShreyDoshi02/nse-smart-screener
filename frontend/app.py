@@ -61,7 +61,7 @@ def main() -> None:
     with st.sidebar:
         st.markdown(
             '<div style="padding:0.4rem 0 0.2rem 0;">'
-            '<span class="badge badge-verified">3D HUD ANALYTICS</span>'
+            '<span class="badge badge-verified">FUNDAMENTAL ANALYTICS</span>'
             '<h2 style="margin:0.45rem 0 0.1rem 0; color:#F8FAFC;">NSE Smart Screener</h2>'
             "</div>",
             unsafe_allow_html=True,

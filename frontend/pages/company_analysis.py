@@ -90,16 +90,30 @@ def render_company_analysis(
     # Company Overview Header
     st.subheader(f"{comp['company_name']} (`{comp['nse_symbol']}`)", anchor=False)
     o1, o2, o3, o4 = st.columns(4)
-    o1.metric("Sector / Industry", f"{comp['sector']}", comp["industry"])
+    o1.metric(
+        "Sector / Industry",
+        f"{comp['sector']}",
+        f"{comp['industry']}" + (f" · ISIN: {comp['isin']}" if comp.get("isin") else ""),
+    )
     o2.metric(
         f"Market Cap ({formula_config.currency_display})",
         format_num(comp["market_cap_cr"], decimals=0),
         comp["market_cap_category"],
     )
+    price_status = comp.get("price_status") or "Unavailable"
+    price_sub = (
+        f"{price_status} · {comp['delay_note']}"
+        if comp.get("delay_note")
+        else (
+            f"{price_status} · As of {comp['price_as_of']}"
+            if comp["price_as_of"]
+            else "Unavailable"
+        )
+    )
     o3.metric(
-        "Available Market Price (₹)",
+        "Market Price (₹)",
         format_num(comp["market_price"]),
-        f"As of {comp['price_as_of']}" if comp["price_as_of"] else "No verified quote",
+        price_sub,
     )
     last_dt = comp["last_updated"]
     o4.metric(
@@ -107,6 +121,18 @@ def render_company_analysis(
         comp["statement_type"].title(),
         last_dt.strftime("%Y-%m-%d") if last_dt else "N/A",
     )
+
+    # Detailed Delayed/EOD Market Snapshot when available
+    if comp.get("previous_close") is not None or comp.get("volume") is not None:
+        m_c1, m_c2, m_c3, m_c4, m_c5 = st.columns(5)
+        m_c1.metric("Prev Close (₹)", format_num(comp.get("previous_close")))
+        m_c2.metric(
+            "Day Open / High",
+            f"{format_num(comp.get('open_price'))} / {format_num(comp.get('high_price'))}",
+        )
+        m_c3.metric("Day Low (₹)", format_num(comp.get("low_price")))
+        m_c4.metric("% Change", format_num(comp.get("pct_change"), suffix="%"))
+        m_c5.metric("Volume", format_num(comp.get("volume"), decimals=0))
 
     # Mentor Notes (Deterministic Rule-Based Pass/Fail Explanation)
     st.markdown(
@@ -187,6 +213,27 @@ def render_company_analysis(
             st.plotly_chart(chart_five_year_profit(chron_all), use_container_width=True)
             st.plotly_chart(chart_roce_trend(chron_all), use_container_width=True)
             st.plotly_chart(chart_sales_vs_profit(chron_all), use_container_width=True)
+
+    # Historical EOD Prices & Quarterly Statements (when available from official NSE Bhavcopy / Filings)
+    hist_prices = detail.get("historical_prices") or []
+    with st.expander(f"Historical End-of-Day Prices ({len(hist_prices)} days)"):
+        if hist_prices:
+            st.dataframe(pd.DataFrame(hist_prices), use_container_width=True, hide_index=True)
+        else:
+            st.info(
+                "No EOD historical price bars cached for this symbol yet. "
+                "Sync via Data Management → Sync Bhavcopy EOD History (NSE MCP)."
+            )
+
+    q_records = detail.get("quarterly_records") or []
+    with st.expander(f"Quarterly Financial Statements ({len(q_records)} records)"):
+        if q_records:
+            st.dataframe(pd.DataFrame(q_records), use_container_width=True, hide_index=True)
+        else:
+            st.info(
+                "No quarterly financial filings imported for this symbol yet. "
+                "Upload official NSE/BSE quarterly filings via Excel Import."
+            )
 
     # Record-level Data Provenance
     with st.expander("View Financial Data Provenance & Audit Records"):

@@ -49,6 +49,13 @@ def render_screener(session: Session, formula_config: FormulaConfig) -> None:
     )
     render_provenance_banner()
 
+    verified_only = st.checkbox(
+        "Verified Real Data Only (exclude DEMO / UNVERIFIED records from screening)",
+        value=bool(st.session_state.get("verified_only_mode", False)),
+        key="scr_verified_only",
+    )
+    st.session_state["verified_only_mode"] = verified_only
+
     # Load saved strategy selector
     saved_models = list_strategies(session)
     top_l, top_r = st.columns([2, 1])
@@ -449,7 +456,7 @@ def render_screener(session: Session, formula_config: FormulaConfig) -> None:
     persist_run = act3.button("Log Screening Run to DB", use_container_width=True)
 
     batch = execute_and_optionally_persist_screening(
-        session, active_strategy, persist_run=persist_run
+        session, active_strategy, persist_run=persist_run, verified_only=verified_only
     )
     if persist_run:
         st.success(f"Logged screening run ({batch.total_evaluated} companies) to database.")

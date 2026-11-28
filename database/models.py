@@ -1,4 +1,4 @@
-"""Normalized 12-table relational schema for NSE Smart Screener."""
+"""Normalized relational schema for NSE Smart Screener."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def _utcnow() -> datetime:
 
 
 class Company(Base):
-    """1. Listed Indian companies tracked by NSE symbol and symbol history."""
+    """1. Listed Indian companies tracked by NSE symbol, ISIN, and symbol history."""
 
     __tablename__ = "companies"
 
@@ -43,6 +43,12 @@ class Company(Base):
         String(32), nullable=False, default="Mid Cap", index=True
     )
     reporting_currency: Mapped[str] = mapped_column(String(16), nullable=False, default="INR")
+    series: Mapped[str | None] = mapped_column(String(10), nullable=True, default="EQ")
+    listing_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    face_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    listing_status: Mapped[str] = mapped_column(String(24), nullable=False, default="ACTIVE")
+    data_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    last_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -55,10 +61,13 @@ class Company(Base):
     market_snapshots: Mapped[list[MarketData]] = relationship(
         back_populates="company", cascade="all, delete-orphan"
     )
+    historical_prices: Mapped[list[HistoricalPrice]] = relationship(
+        back_populates="company", cascade="all, delete-orphan"
+    )
 
 
 class FinancialYear(Base):
-    """2. Fiscal year reference dimension (e.g., FY21..FY25)."""
+    """2. Fiscal year reference dimension (e.g., FY21..FY26)."""
 
     __tablename__ = "financial_years"
 
@@ -70,7 +79,7 @@ class FinancialYear(Base):
 
 
 class DataSource(Base):
-    """3. Data provenance sources (Demo, User Import, NSE/BSE Filings, Licensed API)."""
+    """3. Data provenance sources (Demo, Official NSE/BSE, User Import, Optional Private Adapter)."""
 
     __tablename__ = "data_sources"
 
@@ -98,7 +107,7 @@ class User(Base):
 
 
 class ImportedFile(Base):
-    """8. Audit trail for user-uploaded Excel/CSV spreadsheets."""
+    """8. Audit trail for user-uploaded Excel/CSV/Filing spreadsheets."""
 
     __tablename__ = "imported_files"
 
@@ -115,7 +124,7 @@ class ImportedFile(Base):
 
 
 class FinancialMetric(Base):
-    """3. Normalized historical financial line items and ratios with full provenance."""
+    """3. Normalized historical annual & quarterly financial line items with full provenance."""
 
     __tablename__ = "financial_metrics"
     __table_args__ = (
@@ -123,11 +132,19 @@ class FinancialMetric(Base):
             "company_id",
             "financial_year_id",
             "statement_type",
+            "statement_period",
+            "period_label",
             "metric_name",
             "source_id",
-            name="uq_company_fy_stmt_metric_src",
+            name="uq_company_fy_stmt_period_metric_src",
         ),
-        Index("ix_fm_company_fy_stmt", "company_id", "financial_year_id", "statement_type"),
+        Index(
+            "ix_fm_company_fy_stmt",
+            "company_id",
+            "financial_year_id",
+            "statement_type",
+            "statement_period",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -144,6 +161,8 @@ class FinancialMetric(Base):
         ForeignKey("imported_files.id", ondelete="SET NULL"), nullable=True
     )
     statement_type: Mapped[str] = mapped_column(String(20), nullable=False, default="consolidated")
+    statement_period: Mapped[str] = mapped_column(String(16), nullable=False, default="annual")
+    period_label: Mapped[str] = mapped_column(String(24), nullable=False, default="")
     metric_name: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     metric_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     unit: Mapped[str] = mapped_column(String(20), nullable=False, default="INR_CR")
@@ -166,7 +185,7 @@ class FinancialMetric(Base):
 
 
 class MarketData(Base):
-    """4. Latest market capitalization, market price, and reported PE snapshots."""
+    """4. Latest delayed/EOD market quote snapshots (never labeled LIVE when delayed)."""
 
     __tablename__ = "market_data"
     __table_args__ = (
@@ -186,13 +205,76 @@ class MarketData(Base):
     as_of_date: Mapped[date] = mapped_column(Date, nullable=False)
     market_cap_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
     market_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    previous_close: Mapped[float | None] = mapped_column(Float, nullable=True)
+    open_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    high_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    low_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    volume: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pct_change: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fifty_two_week_high: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fifty_two_week_low: Mapped[float | None] = mapped_column(Float, nullable=True)
     pe_reported: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_status: Mapped[str] = mapped_column(String(24), nullable=False, default="Unavailable")
+    delay_note: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="demo")
     data_label: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    market_timestamp: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     retrieval_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     company: Mapped[Company] = relationship(back_populates="market_snapshots")
     source: Mapped[DataSource] = relationship()
+
+
+class HistoricalPrice(Base):
+    """13. Daily End-of-Day OHLCV historical prices from official NSE Bhavcopy MCP."""
+
+    __tablename__ = "historical_prices"
+    __table_args__ = (
+        UniqueConstraint("company_id", "trade_date", "source_id", name="uq_hist_company_date_src"),
+        Index("ix_hp_company_date", "company_id", "trade_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    company_id: Mapped[int] = mapped_column(
+        ForeignKey("companies.id", ondelete="CASCADE"), nullable=False
+    )
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="RESTRICT"), nullable=False
+    )
+    trade_date: Mapped[date] = mapped_column(Date, nullable=False)
+    open_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    high_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    low_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    close_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    prev_close: Mapped[float | None] = mapped_column(Float, nullable=True)
+    volume: Mapped[float | None] = mapped_column(Float, nullable=True)
+    traded_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_status: Mapped[str] = mapped_column(String(24), nullable=False, default="End of Day")
+    verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="verified")
+    retrieval_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    company: Mapped[Company] = relationship(back_populates="historical_prices")
+    source: Mapped[DataSource] = relationship()
+
+
+class IngestionJob(Base):
+    """14. Checkpointed local data ingestion and schedule tracking."""
+
+    __tablename__ = "ingestion_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    job_name: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    source_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="running")
+    records_processed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    records_inserted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    records_updated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    checkpoint_data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ScreeningStrategy(Base):

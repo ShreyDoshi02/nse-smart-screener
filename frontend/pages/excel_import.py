@@ -158,8 +158,22 @@ def render_excel_import(session: Session) -> None:
     st.markdown(
         '<div class="section-header">Step 9 & 10: Confirm Import</div>', unsafe_allow_html=True
     )
+    ver_class = st.radio(
+        "Verification Classification",
+        options=["unverified", "verified"],
+        index=0,
+        format_func=lambda x: (
+            "UNVERIFIED — User-prepared spreadsheet (excluded from Verified-Only screening)"
+            if x == "unverified"
+            else "VERIFIED — Official NSE/BSE filing / annual report extract"
+        ),
+    )
+    source_doc_ref = st.text_input(
+        "Official Source Document / Filing URL (recommended for VERIFIED classification)",
+        placeholder="e.g. https://www.nseindia.com/companies-listing/corporate-filings-financial-results",
+    )
     overwrite_existing = st.checkbox(
-        "Update existing user-imported records if matching company/FY/metric already exists "
+        "Update existing unverified records if matching company/FY/metric already exists "
         "(verified official records are never overwritten)",
         value=False,
     )
@@ -179,6 +193,8 @@ def render_excel_import(session: Session) -> None:
             column_mapping=mapping,
             report=report,
             overwrite_user_imported=overwrite_existing,
+            verification_status=ver_class,
+            source_document_override=source_doc_ref.strip() or None,
         )
         st.success(
             f"Import complete! Created {summary['companies_created']} companies, "

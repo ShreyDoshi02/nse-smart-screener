@@ -203,10 +203,10 @@ def render_3d_telemetry_stage(
   <canvas id="scene-canvas"></canvas>
   <div class="hud-overlay">
     <div class="hud-left">
-      <div class="hud-kicker"><span class="kicker-dot"></span>3D Telemetry Stage · Kinetic HUD</div>
+      <div class="hud-kicker"><span class="kicker-dot"></span>Market Telemetry · Kinetic HUD</div>
       <div class="hud-title" id="hud-title"></div>
       <div class="hud-sub" id="hud-sub"></div>
-      <div class="hud-pill" id="render-mode-pill">Initializing 3D Scene...</div>
+      <div class="hud-pill" id="render-mode-pill">Initializing Telemetry...</div>
     </div>
     <div class="hud-right">
       <div class="ring-val" id="ring-val">0.0%</div>
@@ -426,18 +426,18 @@ def render_3d_telemetry_stage(
 
   function startThreeScene() {{
     if (typeof THREE === "undefined") {{
-      startCanvasFallback("Isometric 3D Canvas Active");
+      startCanvasFallback("Interactive Telemetry Active");
       return;
     }}
     let renderer;
     try {{
       renderer = new THREE.WebGLRenderer({{ canvas: canvas, alpha: true, antialias: true, powerPreference: "high-performance" }});
     }} catch (err) {{
-      startCanvasFallback("2D/3D Fallback (WebGL unavailable)");
+      startCanvasFallback("Standard Telemetry Active");
       return;
     }}
 
-    modePill.textContent = "Three.js WebGL 3D Active · Kinetic HUD";
+    modePill.textContent = "Interactive Market Telemetry · Kinetic HUD";
     const scene = new THREE.Scene();
     const width = shell.clientWidth || 800;
     const height = shell.clientHeight || 260;
@@ -585,7 +585,7 @@ def render_3d_telemetry_stage(
   script.async = true;
   script.onload = startThreeScene;
   script.onerror = function() {{
-    startCanvasFallback("Isometric 3D Canvas Active");
+    startCanvasFallback("Interactive Telemetry Active");
   }};
   document.head.appendChild(script);
 }})();

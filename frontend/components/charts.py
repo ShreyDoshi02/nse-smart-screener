@@ -308,7 +308,7 @@ def chart_3d_factor_universe(outcomes: list[Any]) -> go.Figure:
 
     fig.update_layout(
         title=dict(
-            text="Interactive 3D Fundamental Space (ROE × ROCE × 5Y Sales Growth)",
+            text="Interactive Fundamental Space (ROE × ROCE × 5Y Sales Growth)",
             font=dict(size=14, color=TEXT_LIGHT),
         ),
         paper_bgcolor="rgba(0,0,0,0)",

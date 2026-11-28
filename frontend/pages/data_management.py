@@ -1,4 +1,4 @@
-"""Module 5: Financial Data Management, Provenance & Provider Architecture."""
+"""Module 5: Financial Data Management, Zero-Cost Sync, Quality Report & Provenance."""
 
 from __future__ import annotations
 
@@ -7,13 +7,22 @@ import streamlit as st
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
+from backend.services.ingestion_service import (
+    get_data_quality_report,
+    sync_nse_company_master,
+    sync_nse_mcp_historical_prices,
+    sync_nse_mcp_market_prices,
+)
+from core.local_scheduler import get_local_schedule_status
 from data.sample.demo_dataset import seed_demo_database
 from database.models import (
     AuditLog,
+    Company,
     DataQualityLog,
     DataSource,
     FinancialMetric,
     ImportedFile,
+    IngestionJob,
 )
 from frontend.components.ui_helpers import render_provenance_banner
 from integrations.market_data.base import list_registered_providers
@@ -22,9 +31,103 @@ from integrations.market_data.base import list_registered_providers
 def render_data_management(session: Session) -> None:
     st.title("Financial Data Management & Provenance")
     st.caption(
-        "Inspect data sources, verification statuses, audit trails, quality logs, and modular provider adapters."
+        "Permanent zero-cost market data integration, strict verification classification, "
+        "coverage diagnostics, and provenance audit logs."
     )
     render_provenance_banner()
+
+    # 1. Zero-Cost Official NSE Data Sync Controls
+    st.markdown(
+        '<div class="section-header">Free Official NSE Market Data Sync (₹0 Cost)</div>',
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "Sources: Official NSE EQUITY_L.csv (2,600+ listed symbols & ISINs) and Official NSE "
+        "Market Data MCP (Delayed 1–3 min quotes & EOD Bhavcopy OHLCV). Never uses paid APIs."
+    )
+    s1, s2, s3 = st.columns(3)
+    with s1:
+        if st.button("Sync NSE Company Master (1,000+)", use_container_width=True):
+            with st.spinner("Downloading official NSE EQUITY_L.csv..."):
+                try:
+                    res = sync_nse_company_master(session)
+                    st.success(
+                        f"Master synced: {res['processed']} listed NSE equities "
+                        f"({res['inserted']} added, {res['updated']} updated)."
+                    )
+                except Exception as exc:
+                    st.error(f"NSE Master sync failed (existing data retained): {exc}")
+    with s2:
+        if st.button("Sync Delayed Market Prices (NSE MCP)", use_container_width=True):
+            with st.spinner("Fetching delayed quotes from Official NSE MCP (throttled)..."):
+                try:
+                    res = sync_nse_mcp_market_prices(session, max_companies=1500)
+                    st.success(
+                        f"Delayed quotes updated: {res['processed']} fetched "
+                        f"({res['inserted']} new, {res['updated']} updated). Status: Delayed (1–3 min)."
+                    )
+                except Exception as exc:
+                    st.error(f"NSE MCP quote sync failed (last verified prices retained): {exc}")
+    with s3:
+        hist_syms_raw = st.text_input(
+            "Symbols for EOD History (comma-separated)",
+            value="TCS,INFY,RELIANCE,HDFCBANK,PIDILITIND",
+            label_visibility="collapsed",
+        )
+        if st.button("Sync Bhavcopy EOD History (NSE MCP)", use_container_width=True):
+            syms = [s.strip().upper() for s in hist_syms_raw.split(",") if s.strip()]
+            if syms:
+                with st.spinner(f"Fetching EOD OHLCV history for {len(syms)} symbols..."):
+                    try:
+                        res = sync_nse_mcp_historical_prices(session, symbols=syms, months=3)
+                        st.success(
+                            f"Historical OHLCV synced: {res['inserted_bars']} new daily bars "
+                            f"across {len(syms)} symbols."
+                        )
+                    except Exception as exc:
+                        st.error(f"Bhavcopy history sync failed: {exc}")
+
+    # 2. Strict Zero-Hallucination Data-Quality Report & Coverage Matrix
+    st.markdown(
+        '<div class="section-header">Strict Data-Quality & Coverage Report</div>',
+        unsafe_allow_html=True,
+    )
+    qrep = get_data_quality_report(session)
+    q_c1, q_c2, q_c3, q_c4 = st.columns(4)
+    q_c1.metric("Total Companies (Master)", f"{qrep['total_companies']:,}")
+    q_c2.metric("Verified Market Prices", f"{qrep['companies_with_verified_prices']:,}")
+    q_c3.metric("Verified Annual Filings", f"{qrep['companies_with_verified_annual_financials']:,}")
+    q_c4.metric("Complete 5Y Verified", f"{qrep['companies_with_complete_5y_verified']:,}")
+
+    q_c5, q_c6, q_c7, q_c8 = st.columns(4)
+    q_c5.metric("Historical EOD Coverage", f"{qrep['companies_with_historical_prices']:,}")
+    q_c6.metric("Missing / Incomplete", f"{qrep['companies_with_missing_data']:,}")
+    q_c7.metric("Conflicting Sources", f"{qrep['companies_with_conflicting_sources']:,}")
+    q_c8.metric(
+        "Excluded (Verified Screen)", f"{qrep['companies_excluded_from_verified_screening']:,}"
+    )
+
+    st.dataframe(
+        pd.DataFrame(qrep["coverage_matrix"]),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    # 3. Local Update Schedule Status
+    st.markdown(
+        '<div class="section-header">Local Automatic Update Schedule</div>',
+        unsafe_allow_html=True,
+    )
+    sched_rows = [
+        {
+            "Task": s.label,
+            "Cadence": s.cadence_label,
+            "Update Due": "YES" if s.is_due else "NO",
+            "Status": s.status_note,
+        }
+        for s in get_local_schedule_status(session)
+    ]
+    st.dataframe(pd.DataFrame(sched_rows), use_container_width=True, hide_index=True)
 
     # Verification status breakdown
     status_counts = session.execute(
@@ -51,12 +154,13 @@ def render_data_management(session: Session) -> None:
 
     # Modular Market Data Providers
     st.markdown(
-        '<div class="section-header">Registered Market Data Adapters</div>', unsafe_allow_html=True
+        '<div class="section-header">Registered Zero-Cost Market Data Adapters</div>',
+        unsafe_allow_html=True,
     )
     providers = [p.__dict__ for p in list_registered_providers()]
     st.dataframe(pd.DataFrame(providers), use_container_width=True, hide_index=True)
 
-    # Data Sources & Imported Files
+    # Recent Ingestion Jobs & Data Sources
     c1, c2 = st.columns(2)
     with c1:
         st.markdown(
@@ -81,11 +185,32 @@ def render_data_management(session: Session) -> None:
 
     with c2:
         st.markdown(
-            '<div class="section-header">Imported Spreadsheets History</div>',
+            '<div class="section-header">Recent Ingestion Jobs & Imports</div>',
             unsafe_allow_html=True,
         )
+        jobs = session.scalars(
+            select(IngestionJob).order_by(desc(IngestionJob.started_at)).limit(10)
+        ).all()
+        if jobs:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Job": j.job_name,
+                            "Status": j.status,
+                            "Processed": j.records_processed,
+                            "Inserted": j.records_inserted,
+                            "Updated": j.records_updated,
+                            "Started": j.started_at,
+                        }
+                        for j in jobs
+                    ]
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
         imports = session.scalars(
-            select(ImportedFile).order_by(desc(ImportedFile.created_at)).limit(20)
+            select(ImportedFile).order_by(desc(ImportedFile.created_at)).limit(10)
         ).all()
         if imports:
             st.dataframe(
@@ -105,8 +230,8 @@ def render_data_management(session: Session) -> None:
                 use_container_width=True,
                 hide_index=True,
             )
-        else:
-            st.info("No spreadsheets uploaded yet.")
+        elif not jobs:
+            st.info("No ingestion jobs or spreadsheets uploaded yet.")
 
     # Quality & Audit Logs
     q1, q2 = st.columns(2)
@@ -158,6 +283,8 @@ def render_data_management(session: Session) -> None:
                 hide_index=True,
             )
 
+    master_count = session.scalar(select(func.count(Company.id))) or 0
+    st.caption(f"Database currently stores {master_count:,} company master records.")
     if st.button("Ensure Demo Dataset Seeded"):
         res = seed_demo_database(session)
         st.info(f"Seed check result: {res}")

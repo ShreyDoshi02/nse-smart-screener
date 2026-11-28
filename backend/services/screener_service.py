@@ -33,6 +33,7 @@ from database.models import (
     DataQualityLog,
     FinancialMetric,
     FinancialYear,
+    HistoricalPrice,
     ImportedFile,
     MarketData,
     ScreeningCondition,
@@ -42,17 +43,25 @@ from database.models import (
 
 
 def _priority_rank(status: str) -> int:
-    """Prefer verified > user_imported > demo > unavailable when multiple sources exist."""
-    order = {"verified": 0, "user_imported": 1, "demo": 2, "unavailable": 3}
-    return order.get(status, 4)
+    """Prefer verified > calculated > unverified > user_imported > demo > unavailable."""
+    order = {
+        "verified": 0,
+        "calculated": 1,
+        "unverified": 2,
+        "user_imported": 3,
+        "demo": 4,
+        "unavailable": 5,
+    }
+    return order.get(status, 6)
 
 
 def load_company_screening_inputs(
     session: Session,
     *,
     formula_config: FormulaConfig | None = None,
+    verified_only: bool = False,
 ) -> tuple[list[CompanyScreeningInput], dict[int, ComputedCompanyMetrics]]:
-    """Bulk-load all active companies and compute 5Y metrics in 3 fast SQL queries."""
+    """Bulk-load active companies and compute 5Y annual metrics in fast SQL queries."""
     cfg = formula_config or FormulaConfig()
     companies = session.scalars(
         select(Company).where(Company.is_active.is_(True)).order_by(Company.nse_symbol)
@@ -63,10 +72,13 @@ def load_company_screening_inputs(
     fy_rows = session.scalars(select(FinancialYear).order_by(FinancialYear.fy_end_year.asc())).all()
     fy_by_id = {fy.id: fy for fy in fy_rows}
 
+    allowed_statuses = {"verified", "calculated"} if verified_only else None
+
     # Latest market snapshot per company
-    market_rows = session.scalars(
-        select(MarketData).order_by(MarketData.as_of_date.desc(), MarketData.id.desc())
-    ).all()
+    market_stmt = select(MarketData).order_by(MarketData.as_of_date.desc(), MarketData.id.desc())
+    if allowed_statuses is not None:
+        market_stmt = market_stmt.where(MarketData.verification_status.in_(allowed_statuses))
+    market_rows = session.scalars(market_stmt).all()
     latest_market: dict[int, MarketData] = {}
     for md in market_rows:
         existing = latest_market.get(md.company_id)
@@ -75,8 +87,11 @@ def load_company_screening_inputs(
         ):
             latest_market[md.company_id] = md
 
-    # Bulk-load financial metrics
-    metric_rows = session.scalars(select(FinancialMetric)).all()
+    # Bulk-load annual financial metrics
+    metric_stmt = select(FinancialMetric).where(FinancialMetric.statement_period == "annual")
+    if allowed_statuses is not None:
+        metric_stmt = metric_stmt.where(FinancialMetric.verification_status.in_(allowed_statuses))
+    metric_rows = session.scalars(metric_stmt).all()
     # Structure: company_id -> statement_type -> fy_id -> metric_name -> best FinancialMetric
     grouped: dict[int, dict[str, dict[int, dict[str, FinancialMetric]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(dict))
@@ -166,19 +181,24 @@ def load_company_screening_inputs(
         if (
             "demo" in statuses_seen
             and "verified" not in statuses_seen
+            and "calculated" not in statuses_seen
+            and "unverified" not in statuses_seen
             and "user_imported" not in statuses_seen
         ):
             ver_status = "demo"
             data_label = DEMO_DATA_LABEL
-        elif "verified" in statuses_seen:
+        elif "verified" in statuses_seen or "calculated" in statuses_seen:
             ver_status = "verified"
             data_label = "; ".join(sorted(labels_seen))
-        elif "user_imported" in statuses_seen:
-            ver_status = "user_imported"
+        elif "unverified" in statuses_seen or "user_imported" in statuses_seen:
+            ver_status = "unverified"
             data_label = "; ".join(sorted(labels_seen))
         else:
             ver_status = "unavailable"
             data_label = ""
+
+        if verified_only and ver_status != "verified":
+            continue
 
         inputs.append(
             CompanyScreeningInput(
@@ -216,9 +236,12 @@ def execute_and_optionally_persist_screening(
     *,
     strategy_id: int | None = None,
     persist_run: bool = False,
+    verified_only: bool = False,
 ) -> ScreeningBatchResult:
     """Run screening against database companies and optionally record results."""
-    inputs, _ = load_company_screening_inputs(session, formula_config=strategy.formula_config)
+    inputs, _ = load_company_screening_inputs(
+        session, formula_config=strategy.formula_config, verified_only=verified_only
+    )
     batch = run_screening(inputs, strategy)
 
     if persist_run and batch.outcomes:
@@ -479,17 +502,55 @@ def get_company_detail(
         .order_by(FinancialYear.fy_end_year.desc(), FinancialMetric.metric_name)
     ).all()
 
+    hist_rows = session.scalars(
+        select(HistoricalPrice)
+        .where(HistoricalPrice.company_id == comp.id)
+        .order_by(HistoricalPrice.trade_date.desc())
+        .limit(90)
+    ).all()
+
+    quarterly_rows = session.execute(
+        select(
+            FinancialMetric.period_label,
+            FinancialMetric.statement_type,
+            FinancialMetric.metric_name,
+            FinancialMetric.metric_value,
+            FinancialMetric.unit,
+            FinancialMetric.verification_status,
+            FinancialMetric.source_document,
+        )
+        .where(
+            FinancialMetric.company_id == comp.id,
+            FinancialMetric.statement_period == "quarterly",
+        )
+        .order_by(FinancialMetric.period_label.desc(), FinancialMetric.metric_name)
+    ).all()
+
     return {
         "company": {
             "id": comp.id,
             "nse_symbol": comp.nse_symbol,
             "previous_symbols": comp.previous_symbols,
+            "isin": comp.isin,
+            "series": comp.series,
+            "listing_date": comp.listing_date,
             "company_name": comp.company_name,
             "sector": comp.sector,
             "industry": comp.industry,
             "market_cap_category": comp.market_cap_category,
             "market_cap_cr": comp_input.market_cap_cr,
             "market_price": comp_input.market_price,
+            "previous_close": latest_md.previous_close if latest_md else None,
+            "open_price": latest_md.open_price if latest_md else None,
+            "high_price": latest_md.high_price if latest_md else None,
+            "low_price": latest_md.low_price if latest_md else None,
+            "volume": latest_md.volume if latest_md else None,
+            "pct_change": latest_md.pct_change if latest_md else None,
+            "fifty_two_week_high": latest_md.fifty_two_week_high if latest_md else None,
+            "fifty_two_week_low": latest_md.fifty_two_week_low if latest_md else None,
+            "price_status": latest_md.price_status if latest_md else "Unavailable",
+            "delay_note": latest_md.delay_note if latest_md else "",
+            "market_timestamp": latest_md.market_timestamp if latest_md else None,
             "statement_type": comp_input.statement_type,
             "verification_status": comp_input.verification_status,
             "data_label": comp_input.data_label,
@@ -499,6 +560,20 @@ def get_company_detail(
         "computed": computed,
         "five_year_latest_first": five_year_latest_first,
         "chronological_records": computed.yearly_records[-5:],
+        "historical_prices": [
+            {
+                "Date": h.trade_date,
+                "Open": h.open_price,
+                "High": h.high_price,
+                "Low": h.low_price,
+                "Close": h.close_price,
+                "Prev Close": h.prev_close,
+                "Volume": h.volume,
+                "Status": h.price_status,
+            }
+            for h in hist_rows
+        ],
+        "quarterly_records": [dict(q._mapping) for q in quarterly_rows],
         "screening_outcome": outcome,
         "mentor_notes": mentor_notes,
         "provenance_records": [dict(r._mapping) for r in provenance_rows],
@@ -509,6 +584,7 @@ def get_dashboard_summary(
     session: Session,
     *,
     strategy: ScreeningStrategySpec | None = None,
+    verified_only: bool = False,
 ) -> dict[str, Any]:
     """Compute live database-driven KPIs and chart datasets for Module 1."""
     active_strategy = strategy
@@ -528,7 +604,9 @@ def get_dashboard_summary(
         select(ImportedFile).order_by(desc(ImportedFile.created_at)).limit(1)
     )
 
-    batch = execute_and_optionally_persist_screening(session, active_strategy, persist_run=False)
+    batch = execute_and_optionally_persist_screening(
+        session, active_strategy, persist_run=False, verified_only=verified_only
+    )
     passing_outcomes = [o for o in batch.outcomes if o.passed]
     passing_sorted = sorted(
         passing_outcomes,

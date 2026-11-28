@@ -32,7 +32,14 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
     )
     render_provenance_banner()
 
-    summary = get_dashboard_summary(session, strategy=active_strategy)
+    verified_only = st.checkbox(
+        "Verified Real Data Only (exclude DEMO / UNVERIFIED records)",
+        value=bool(st.session_state.get("verified_only_mode", False)),
+        key="dash_verified_only",
+    )
+    st.session_state["verified_only_mode"] = verified_only
+
+    summary = get_dashboard_summary(session, strategy=active_strategy, verified_only=verified_only)
     kpis = summary["kpis"]
     pass_rate = (kpis["passing_count"] / max(1, kpis["total_screened"])) * 100.0
 
@@ -139,7 +146,7 @@ def render_dashboard(session: Session, active_strategy: ScreeningStrategySpec) -
     # Interactive 3D Fundamental Space Explorer (ROE x ROCE x 5Y Sales Growth)
     if summary["all_outcomes"]:
         with st.expander(
-            "Interactive 3D Fundamental Space (ROE × ROCE × 5Y Sales Growth)", expanded=True
+            "Interactive Fundamental Space (ROE × ROCE × 5Y Sales Growth)", expanded=True
         ):
             st.plotly_chart(
                 chart_3d_factor_universe(summary["all_outcomes"]),

@@ -60,6 +60,10 @@ class AppSettings(BaseSettings):
     ai_model: str = Field(default="", alias="AI_MODEL")
     ai_timeout_seconds: int = Field(default=20, alias="AI_TIMEOUT_SECONDS")
 
+    # Optional private Upstox Standard Developer API token (never required; never billed)
+    upstox_access_token: str = Field(default="", alias="UPSTOX_ACCESS_TOKEN")
+    upstox_enabled: bool = Field(default=False, alias="UPSTOX_ENABLED")
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> AppSettings:

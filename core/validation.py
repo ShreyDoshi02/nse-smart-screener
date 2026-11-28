@@ -16,17 +16,24 @@ ALLOWED_UPLOAD_EXTENSIONS = {".xlsx", ".xls", ".csv"}
 CANONICAL_FIELD_ALIASES: dict[str, list[str]] = {
     "nse_symbol": ["nse symbol", "symbol", "ticker", "nse_code", "nse code", "scrip code"],
     "company_name": ["company name", "company", "name", "scrip name", "entity"],
+    "isin": ["isin", "isin number", "isin code"],
     "sector": ["sector", "broad sector"],
     "industry": ["industry", "sub sector", "sub-industry"],
     "fy_label": ["fy", "financial year", "year", "fy_label", "fiscal year", "period"],
     "statement_type": ["statement", "statement type", "scope", "consolidated/standalone"],
+    "statement_period": ["statement period", "frequency", "annual/quarterly"],
+    "period_label": ["period label", "quarter", "qtr"],
     "unit": ["unit", "currency unit", "units"],
+    "source_document": ["source document", "filing url", "source url", "document"],
     "revenue": ["revenue", "sales", "total revenue", "revenue / sales", "turnover"],
     "net_profit": ["net profit", "pat", "profit after tax", "net income"],
     "ebit": ["ebit", "operating profit", "pbit"],
+    "total_assets": ["total assets", "assets"],
+    "total_liabilities": ["total liabilities", "liabilities"],
     "total_debt": ["debt", "total debt", "borrowings"],
     "shareholders_equity": ["equity", "shareholders equity", "net worth", "shareholders' equity"],
     "capital_employed": ["capital employed"],
+    "cash_flow": ["cash flow", "operating cash flow", "cfo"],
     "eps": ["eps", "earnings per share"],
     "market_cap_cr": ["market cap", "market capitalization", "mcap", "market cap (cr)"],
     "market_price": ["price", "cmp", "market price", "current price", "share price"],
@@ -34,6 +41,7 @@ CANONICAL_FIELD_ALIASES: dict[str, list[str]] = {
     "reported_roce": ["roce", "roce (%)", "return on capital employed"],
     "reported_debt_to_equity": ["debt/equity", "debt to equity", "d/e", "de ratio"],
     "reported_pe": ["pe", "p/e", "pe ratio", "p/e ratio"],
+    "reported_pb": ["pb", "p/b", "pb ratio", "price to book"],
     "screening_status": ["screening status", "status", "result", "pass/fail"],
 }
 
@@ -41,9 +49,12 @@ NUMERIC_FIELDS = {
     "revenue",
     "net_profit",
     "ebit",
+    "total_assets",
+    "total_liabilities",
     "total_debt",
     "shareholders_equity",
     "capital_employed",
+    "cash_flow",
     "eps",
     "market_cap_cr",
     "market_price",
@@ -51,6 +62,7 @@ NUMERIC_FIELDS = {
     "reported_roce",
     "reported_debt_to_equity",
     "reported_pe",
+    "reported_pb",
 }
 
 
@@ -218,11 +230,15 @@ def validate_mapped_dataframe(
 
         # Metadata fields
         for meta_field, default_val in [
+            ("isin", ""),
             ("sector", "Unclassified"),
             ("industry", "Unclassified"),
             ("fy_label", default_fy),
             ("statement_type", default_statement_type),
+            ("statement_period", "annual"),
+            ("period_label", ""),
             ("unit", default_unit),
+            ("source_document", ""),
         ]:
             col = mapping.get(meta_field)
             raw_val = row[col] if col and col in df.columns else None
@@ -235,6 +251,12 @@ def validate_mapped_dataframe(
                 val_str = val_str.lower()
                 if val_str not in {"consolidated", "standalone"}:
                     val_str = default_statement_type
+            elif meta_field == "statement_period":
+                val_str = val_str.lower()
+                if val_str not in {"annual", "quarterly"}:
+                    val_str = "annual"
+            elif meta_field == "isin":
+                val_str = val_str.upper()
             record[meta_field] = val_str
 
         # Duplicate detection within file
@@ -242,9 +264,11 @@ def validate_mapped_dataframe(
             record["nse_symbol"] or record["company_name"],
             record["fy_label"],
             record["statement_type"],
+            record["statement_period"],
+            record["period_label"],
         )
         if dup_key in seen_keys:
-            dup_label = f"{dup_key[0]} | {dup_key[1]} | {dup_key[2]}"
+            dup_label = " | ".join(p for p in dup_key if p)
             duplicate_keys.append(dup_label)
             issues.append(
                 ValidationIssue(

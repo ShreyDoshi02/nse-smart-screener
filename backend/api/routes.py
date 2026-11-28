@@ -13,6 +13,7 @@ from backend.schemas.api_schemas import (
     StrategyRenameRequest,
 )
 from backend.services.import_service import commit_validated_import
+from backend.services.ingestion_service import get_data_quality_report
 from backend.services.screener_service import (
     delete_strategy,
     execute_and_optionally_persist_screening,
@@ -26,6 +27,7 @@ from backend.services.screener_service import (
 from core.config import get_settings
 from core.excel_io import read_tabular_file
 from core.explanation_engine import build_assistant_context
+from core.local_scheduler import get_local_schedule_status
 from core.screening_engine import (
     ScreeningStrategySpec,
     default_screening_strategy,
@@ -217,6 +219,26 @@ async def api_upload_and_validate(
 @router.get("/provenance/providers")
 def api_list_providers() -> list[dict]:
     return [p.__dict__ for p in list_registered_providers()]
+
+
+@router.get("/data-quality")
+def api_data_quality(db: Session = Depends(get_db)) -> dict:
+    return get_data_quality_report(db)
+
+
+@router.get("/schedule-status")
+def api_schedule_status(db: Session = Depends(get_db)) -> list[dict]:
+    return [
+        {
+            "task_key": s.task_key,
+            "label": s.label,
+            "cadence": s.cadence_label,
+            "last_success_at": s.last_success_at,
+            "is_due": s.is_due,
+            "status_note": s.status_note,
+        }
+        for s in get_local_schedule_status(db)
+    ]
 
 
 @router.post("/assistant/ask")
